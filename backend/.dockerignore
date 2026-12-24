@@ -1,0 +1,4 @@
+*
+!target/
+target/*
+!target/gateway-0.1.jar

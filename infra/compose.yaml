@@ -1,0 +1,14 @@
+services:
+  api:
+    build: ../backend
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      AI_PROVIDER: ${AI_PROVIDER:-auto}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      AI_HOURLY_CAP: ${AI_HOURLY_CAP:-0}
+      WEATHER_ENABLED: ${WEATHER_ENABLED:-false}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    mem_limit: 512m
