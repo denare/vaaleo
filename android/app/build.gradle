@@ -1,0 +1,44 @@
+plugins {
+ id 'com.android.application' version '9.5.3'
+ id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10'
+ id 'com.google.devtools.ksp' version '2.3.4'
+}
+def origin = (project.findProperty('apiUrl') ?: '').toString().replaceAll('/+$','')
+if (origin && !(origin ==~ /https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?/)) {
+ throw new GradleException("apiUrl must be an HTTPS origin")
+}
+android {
+ namespace 'tz.vaaleo'
+ bundle { language { enableSplit = false } }
+ compileSdk { version = release(37) }
+ defaultConfig {
+  testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+  applicationId 'tz.vaaleo'
+  minSdk 29
+  targetSdk 37
+  versionCode 1
+  versionName '0.1'
+  buildConfigField 'String','API','"'+origin+'"'
+ }
+ buildTypes {
+  debug {
+   buildConfigField "boolean","CALENDAR","true"
+   if (project.hasProperty("localGateway")) buildConfigField "String","API",'"http://127.0.0.1:18647"'
+  }
+  release { buildConfigField "boolean","CALENDAR","false" }
+ }
+ buildFeatures { compose true; buildConfig true }
+}
+dependencies {
+ androidTestImplementation "androidx.test.espresso:espresso-core:3.7.0"
+ androidTestImplementation "androidx.compose.ui:ui-test-junit4:1.8.2"
+ androidTestImplementation "androidx.test:runner:1.7.0"
+ androidTestImplementation "androidx.test.ext:junit:1.3.0"
+ implementation 'androidx.activity:activity-compose:1.11.0'
+ implementation 'androidx.compose.material3:material3:1.4.0'
+ implementation 'androidx.navigation:navigation-compose:2.9.6'
+ implementation 'androidx.room:room-runtime:2.8.4'
+ ksp 'androidx.room:room-compiler:2.8.4'
+ testImplementation 'junit:junit:4.13.2'
+}
+ksp { arg("room.schemaLocation", "$projectDir/schemas".toString()) }
