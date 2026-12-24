@@ -1,0 +1,16 @@
+**/build/
+**/.gradle/
+**/.kotlin/
+local.properties
+**/target/
+.env
+*.jks
+*.keystore
+.env.*
+!.env.example
+*.apk
+*.aab
+*.apks
+*.p12
+*.pem
+*.key

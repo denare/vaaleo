@@ -16,8 +16,12 @@ Codex, Gemini and any successor can own architecture, implementation, debugging,
 - Run relevant automated tests before and after a functional change. From the repository root, use `(cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug)` and `(cd backend && ./mvnw test)` as applicable. With an attached test device, use `(cd android && ./gradlew :app:connectedDebugAndroidTest)`. Verify tasks against the current wrappers and modules. Record results separately after execution.
 - Record the revision, working-tree changes, environment, exact commands, exit codes, test counts and report paths. Distinguish failures, skipped checks, blocked checks and checks never run. A successful build alone proves no user journey. Repeat affected checks after fixes and integration.
 - Keep the acceptance checklist current. Record decisions and rationale in the ADR, release evidence in `docs/RELEASE_EVIDENCE.md`, and independent findings and their disposition in `docs/REVIEW_HANDOFF.md`. Identify self-review explicitly. Keep credentials and personal data out of all evidence.
-- Keep work local. The owner has prohibited GitHub pushes. Do not publish, deploy, incur charges, use real personal data or sign a release without the applicable owner authorization. Report blockers precisely and continue independent work.
+- Keep work local unless the owner authorizes a specific GitHub push. Do not publish, deploy, incur charges, use real personal data or sign a release without the applicable owner authorization. Report blockers precisely and continue independent work.
 
 ## Before transferring responsibility
 
 Update [docs/HANDOFF.md](docs/HANDOFF.md) in the branch being handed over. Include the date, branch and base revision, uncommitted work, completed scope, files modified, decisions, test commands and results, known defects, unresolved blockers and next recommended task. Include reproduction steps and relevant evidence paths. Explain how pending work will reach the receiving checkout. Check the final diff. Claim readiness only when the evidence supports every applicable gate.
+
+## Local implementation conventions
+
+Keep the Android closet local. Use stable IDs and Engine for every suggestion. Update both string resources and test parity. Never store production secrets, deploy, push, sign releases or collect personal data without explicit permission. Run the README checks, update docs/RELEASE_EVIDENCE.md and flag any unexecuted gates.

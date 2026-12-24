@@ -1,0 +1,7 @@
+# The wrappers must run on fresh Windows and Unix checkouts.
+gradlew text eol=lf
+mvnw text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.jar binary
+*.png binary
