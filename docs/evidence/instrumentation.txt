@@ -1,0 +1,6 @@
+
+tz.vaaleo.JourneyTest:.......
+
+Time: 115.743
+
+OK (7 tests)
