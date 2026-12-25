@@ -66,6 +66,7 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  val items by vm.items.collectAsStateWithLifecycle()
  val plans by vm.plans.collectAsStateWithLifecycle()
  val logs by vm.history.collectAsStateWithLifecycle()
+ val signals by vm.signals.collectAsStateWithLifecycle()
  val error by vm.error.collectAsStateWithLifecycle()
  val busy by vm.busy.collectAsStateWithLifecycle()
  var occasion by rememberSaveable{mutableIntStateOf(0)}
@@ -102,7 +103,20 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  if(result!=null&&city==requested&&online)weather=result.copy(city=requested)
  }
  }
- val rules=ContextRules(occasion,code,covered,favorite,current?.takeIf{it.fresh(now)}?.hot)
+ val freshWeather=current?.takeIf{it.fresh(now)}
+ val learnedMap=remember(signals){signals.associate{it.key to it.score}}
+ val rules=ContextRules(
+ occasion=occasion,
+ code=code,
+ covered=covered,
+ favorite=favorite,
+ hot=freshWeather?.hot,
+ rainy=freshWeather?.rainy?:false,
+ humid=freshWeather?.humid?:false,
+ windy=freshWeather?.windy?:false,
+ coolEvening=freshWeather?.coolEvening?:false,
+ learned=learnedMap,
+ )
  val tabs=words(destinations)
  fun push(path:String){nav.navigate(path){launchSingleTop=true}}
  fun go(i:Int){
@@ -162,7 +176,7 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  composable("swap"){
  Column(Modifier.fillMaxSize()){Swap(session,look,items,rules,logs,::backToRoot)}
  }
- composable("ask"){Column(Modifier.fillMaxSize()){Assistant(session,look,items,rules,logs,::backToRoot)}}
+ composable("ask"){Column(Modifier.fillMaxSize()){Assistant(session,look,items,rules,logs,freshWeather?.summary.orEmpty(),::context,::backToRoot)}}
  composable("insights"){
  Page{
  Header(s(insights),::backToRoot)
@@ -180,6 +194,16 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  SettingsRow(s(location),city.ifBlank{s(noCity)},Symbol.Cloud,click=::showCity)
  Field(prefer,favorite){favorite=it;pref.edit{putString("favorite",it)}}
  CheckRow(coverageRequired,covered){covered=it;pref.edit{putBoolean("covered",it)}}
+ DividerLine()
+ Title(s(learnedTitle),true)
+ if(signals.isEmpty())Hint(s(noLearned))
+ else{
+ signals.take(8).forEach{sig->
+ val label=sig.key.removePrefix("color:").removePrefix("style:").let{k->if(k.startsWith("item:"))items.find{it.id==k.removePrefix("item:")}?.name?:k else k}
+ Hint("$label (${if(sig.score>0)"+" else ""}${sig.score})")
+ }
+ Action(s(resetLearned)){vm.write{vm.dao.clearSignals()}}
+ }
  }
  }
  composable("privacy"){Privacy(a,vm,online,::setOnline,::backToRoot)}
@@ -201,7 +225,12 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  when(sheet){
  "add"->PhotoSourceSheet(s(add),dismiss){dismiss();push("editor/new/"+it)}
  "city"->Sheet(s(noCity),dismiss){
- words(cities).forEach{t->SettingsRow(t,selected=t==city,arrow=if(city==t)Symbol.Tick else null){chooseCity(t)}}
+ val cityList=words(cities)
+ var custom by rememberSaveable{mutableStateOf(if(city in cityList)"" else city)}
+ cityList.forEach{t->SettingsRow(t,selected=t==city,arrow=if(city==t)Symbol.Tick else null){chooseCity(t)}}
+ DividerLine()
+ Field(customCity,custom){custom=it}
+ if(custom.isNotBlank())Action(s(save),true){chooseCity(custom.trim())}
  if(current!=null)Hint(current.label)
  if(online&&city.isNotBlank())Action(s(sendCity)){chooseCity(city)}
  if(!online&&BuildConfig.API.isNotEmpty()&&city.isNotBlank())Action(s(cloudOpt)){sheet="allow"}

@@ -39,7 +39,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
  val worn=if(state==5)logs.filter{it.worn}.flatMap{it.ids.split(",")}.toSet()else emptySet()
  val subset=items.filter{p->
  (!fits||rules.allows(p))&&(kind==0||kind==p.kind+1)&&
- listOf(p.name,p.color,types[p.kind],tabs[p.kind+1]).any{it.contains(search.trim(),true)}&&
+ listOf(p.name,p.color,p.subcategory,p.material,p.style,types[p.kind],tabs[p.kind+1]).any{it.contains(search.trim(),true)}&&
  (colourFilter.isEmpty()||colourFilter.equals(p.color.trim(),true))&&
  (state==0||p.status==state-1||state==5&&p.id !in worn)
  }
@@ -115,6 +115,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
  SettingsRow(s(if(expanded)less else more),arrow=Symbol.Down){expanded=!expanded}
  if(expanded){
  Hint(listOf(words(patterns)[p.print],words(warmths)[p.warmth],words(levels)[p.dress],words(coverages)[p.coverage]).joinToString(" · "))
+ val extra=listOf(p.subcategory,p.material,p.style,p.weatherFit,p.occasions).filter{it.isNotBlank()}
+ if(extra.isNotEmpty())Hint(extra.joinToString(" · "))
  if(p.price.isNotBlank())Text(s(purchaseDetail)+" · "+p.price)
  Title(s(historyLabel),true)
  val history=logs.filter{it.contains(p.id)&&it.worn}

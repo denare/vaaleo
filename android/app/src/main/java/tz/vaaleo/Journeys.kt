@@ -108,14 +108,14 @@ fun rank(
  Page{
  Row(Modifier.fillMaxWidth().heightIn(min=52.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
  Brand()
- if(look!=null) TextButton({push("ask")}){Glyph(Symbol.Chat,19);Spacer(Modifier.width(6.dp));Text(s(local),style=MaterialTheme.typography.bodyMedium,fontWeight=bold)}
+ if(items.isNotEmpty()) TextButton({push("ask")}){Glyph(Symbol.Chat,19);Spacer(Modifier.width(6.dp));Text(s(local),style=MaterialTheme.typography.bodyMedium,fontWeight=bold)}
  }
  Column{
  Title(words(greet)[when(time.hour){in 5..11->0;in 12..17->1;else->2}])
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
  Row(Modifier.weight(1f).clickable(role=androidx.compose.ui.semantics.Role.Button,onClick=chooseCity).heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
  Glyph(Symbol.Cloud,20,palette.onSurfaceVariant)
- Hint(when{city.isBlank()->s(noCity);weather==null->city+" · "+s(noWeather);!weather.fresh(now)->city+" · "+s(stale)+" "+formattedTime(Instant.ofEpochMilli(weather.time).atZone(ZoneId.systemDefault()).toLocalDateTime().toString());else->city+" · "+weather.temp+" °C"},Modifier.weight(1f,false))
+ Hint(when{city.isBlank()->s(noCity);weather==null->city+" · "+s(noWeather);!weather.fresh(now)->city+" · "+s(stale)+" "+formattedTime(Instant.ofEpochMilli(weather.time).atZone(ZoneId.systemDefault()).toLocalDateTime().toString());else->city+" · "+weather.summary},Modifier.weight(1f,false))
  }
  if(items.isNotEmpty())Pill(words(events)[rules.occasion],arrow=true,click=context)
  }
@@ -221,63 +221,91 @@ fun rank(
 
     fun localKind(text: String) =
         when {
-            Regex("dress|gauni|kanzu|kanga|kitenge", RegexOption.IGNORE_CASE)
-                .containsMatchIn(text) -> 2
-            Regex("shoes|viatu|sandals|sneakers|loafers|boots", RegexOption.IGNORE_CASE)
+            Regex("shoes|viatu|sandals|ndala|sendo|slippers|sneakers|loafers|boots|heels", RegexOption.IGNORE_CASE)
                 .containsMatchIn(text) -> 3
-            Regex("vazi la juu|top|shirt|shati|blauzi", RegexOption.IGNORE_CASE).containsMatchIn(text) -> 0
-            Regex("vazi la chini|bottom|skirt|trousers|suruali|sketi", RegexOption.IGNORE_CASE)
+            Regex("vazi la juu|top|t-?shirt|tee|polo|shirt|shati|blouse|blauzi|tunic", RegexOption.IGNORE_CASE)
+                .containsMatchIn(text) -> 0
+            Regex("vazi la chini|bottom|skirt|trousers|suruali|sketi|jeans|chinos|shorts|pants|kaptula", RegexOption.IGNORE_CASE)
                 .containsMatchIn(text) -> 1
-            Regex("layer|jacket|koti|sweta", RegexOption.IGNORE_CASE).containsMatchIn(text) -> 4
-            Regex("accessory|scarf|hijab|mtandio|kipambo|bag|mkoba", RegexOption.IGNORE_CASE)
+            Regex("layer|jacket|koti|sweta|sweater|blazer|cardigan|hoodie", RegexOption.IGNORE_CASE)
+                .containsMatchIn(text) -> 4
+            Regex("accessory|scarf|hijab|mtandio|kipambo|bag|mkoba|belt|mkanda", RegexOption.IGNORE_CASE)
                 .containsMatchIn(text) -> 5
+            Regex("dress|gauni|kanzu|kanga|kitenge|suti|suit", RegexOption.IGNORE_CASE)
+                .containsMatchIn(text) -> 2
             else -> -1
         }
 
-@Composable fun ColumnScope.Assistant(session:LookSession,look:Look?,items:List<Piece>,rules:ContextRules,logs:List<Record>,backAction:()->Unit){
+@Composable fun ColumnScope.Assistant(session:LookSession,look:Look?,items:List<Piece>,rules:ContextRules,logs:List<Record>,weatherSummary:String,onContext:(Int,Int)->Unit,backAction:()->Unit){
  val prefs=LocalContext.current.prefs()
  val coroutine=rememberCoroutineScope()
  val focus=LocalFocusManager.current
+ val swahili=prefs.getString("lang","en")=="sw"
  var query by rememberSaveable{mutableStateOf("")}
  var sent by rememberSaveable{mutableStateOf("")}
- var response by rememberSaveable{mutableIntStateOf(0)}
+ var replyText by rememberSaveable{mutableStateOf("")}
+ var matchedIds by rememberSaveable{mutableStateOf(listOf<String>())}
+ var previewLook by remember{mutableStateOf<Look?>(null)}
  var pending by remember{mutableStateOf(false)}
  val prompts=words(R.string.prompts)
  fun sendQuery(text:String){
- if(pending||text.isBlank()||look==null)return
+ if(pending||text.isBlank())return
  focus.clearFocus()
- sent=text.trim();query="";response=0;pending=true
+ sent=text.trim();query="";replyText="";matchedIds=emptyList();previewLook=null;pending=true
  coroutine.launch{
  try{
- val remote=if(BuildConfig.API.isNotEmpty()&&prefs.getBoolean("online",false))runCatching{infer(sent,false,prefs)}.getOrNull()else null
+ val remote=if(BuildConfig.API.isNotEmpty()&&prefs.getBoolean("online",false)){
+ runCatching{askAssistantRemote(sent,if(swahili)"sw" else "en",items,rules.occasion,weatherSummary,prefs)}.getOrNull()
+ }else null
  ensureActive()
- val kind=remote?.takeIf{it in 0..5}?:localKind(sent)
- val p=look.pieces.find{it.kind==kind&&it.id !in session.pins}
- val swap=if(p==null)null else withContext(Dispatchers.Default){
- Engine.suggest(items,rules,logs,(look.ids-p.id).toSet(),setOf(p.id)).firstOrNull{candidate->candidate.pieces.any{it.kind==kind}}
+ val plan=if(remote!=null&&remote.tool!="none")remote else AssistantEngine.detectLocalPlan(sent,items)
+ val outcome=withContext(Dispatchers.Default){
+ AssistantEngine.execute(plan,look,items,rules,logs,session.pins.toSet(),swahili)
  }
- response=when{kind<0->unknownRequest;swap==null->noSwap;else->{session.selection=swap.ids;newOutfit}}
+ ensureActive()
+ if(outcome.updatedOccasion!=null||outcome.updatedDress!=null){
+ onContext(outcome.updatedOccasion?:rules.occasion,outcome.updatedDress?:rules.code)
+ }
+ val ownedIds=items.map{it.id}.toSet()
+ outcome.look?.let{chosen->
+ previewLook=chosen
+ if(outcome.applyToToday&&chosen.ids.all{it in ownedIds}){
+ val keptPins=session.pins.filter{it in chosen.ids}.toMutableSet()
+ outcome.anchorPin?.takeIf{it in chosen.ids}?.let{keptPins.add(it)}
+ session.pins=keptPins.toList()
+ session.selection=chosen.ids
+ }
+ }
+ matchedIds=outcome.matchedPieces.map{it.id}
+ replyText=outcome.message
  }finally{pending=false}
  }
  }
  Header(s(local),backAction)
  val scroll=rememberScrollState()
- LaunchedEffect(response,pending){scroll.animateScrollTo(scroll.maxValue)}
+ LaunchedEffect(replyText,pending){scroll.animateScrollTo(scroll.maxValue)}
  Column(Modifier.weight(1f).verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(12.dp)){
  if(sent.isNotBlank())Text(sent,Modifier.align(Alignment.End).background(palette.primaryContainer,corner).padding(14.dp))
  if(pending)LinearProgressIndicator(Modifier.fillMaxWidth())
- else if(response!=0)Text(s(response))
+ else if(replyText.isNotBlank())Text(replyText)
  else if(sent.isNotBlank())Action(s(retry)){sendQuery(sent)}
+ if(matchedIds.isNotEmpty()){
+ val found=items.filter{it.id in matchedIds}
+ Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){found.take(3).forEach{Photo(it,Modifier.weight(1f).height(96.dp))}}
+ }
+ val shownLook=previewLook?:look
+ if(shownLook!=null){
+ OutfitComposition(shownLook)
+ if(replyText.isBlank())Text(s(askIntro),style=MaterialTheme.typography.titleMedium)
  if(look!=null){
- OutfitComposition(look)
- if(response!=newOutfit)Text(s(askIntro),style=MaterialTheme.typography.titleMedium)
  Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
  look.pieces.reversed().filter{it.id !in session.pins}.forEach{p->Pill(prompts[p.kind]){sendQuery(prompts[p.kind])}}
  }
  }
  }
+ }
  Row(Modifier.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
  TextField(query,{query=it.take(100)},Modifier.weight(1f),shape=corner,placeholder={Text(s(assistant))},maxLines=3,keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={sendQuery(query)}),colors=TextFieldDefaults.colors(unfocusedIndicatorColor=Color.Transparent,focusedIndicatorColor=Color.Transparent,focusedContainerColor=palette.surfaceVariant,unfocusedContainerColor=palette.surfaceVariant))
- FilledIconButton({sendQuery(query)},Modifier.size(48.dp),enabled=!pending&&query.isNotBlank()&&look!=null){Glyph(Symbol.Send,label=s(send))}
+ FilledIconButton({sendQuery(query)},Modifier.size(48.dp),enabled=!pending&&query.isNotBlank()){Glyph(Symbol.Send,label=s(send))}
  }
 }

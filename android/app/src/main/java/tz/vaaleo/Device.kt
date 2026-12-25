@@ -12,11 +12,15 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
 class Model(app: Application) : AndroidViewModel(app) {
-    val db = Room.databaseBuilder(app, Store::class.java, "closet").build()
+    val db =
+        Room.databaseBuilder(app, Store::class.java, "closet")
+            .addMigrations(MIGRATION_1_2)
+            .build()
     val dao = db.closet()
     val items = dao.pieces().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val plans = dao.plans().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val history = dao.records().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val signals = dao.signals().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
         val cutoff = System.currentTimeMillis() - 86_400_000

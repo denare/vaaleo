@@ -98,10 +98,26 @@ import androidx.compose.ui.semantics.*
  try{
  val encoded=withContext(Dispatchers.IO){android.util.Base64.encodeToString(a.photo(file).readBytes(),android.util.Base64.NO_WRAP)}
  ensureActive()
- val result=infer(encoded,true,pref)
+ val tag=recognizeGarment(encoded,pref)
  ensureActive()
  if(p.photo==file&&pref.getBoolean("online",false)){
- if(result in 0..5)p=p.copy(kind=result) else notice=unclear
+ if(tag.kind in 0..5){
+ p=p.copy(
+ kind=tag.kind,
+ name=p.name.ifBlank{tag.name},
+ subcategory=p.subcategory.ifBlank{tag.subcategory},
+ color=p.color.ifBlank{tag.color},
+ secondaryColors=p.secondaryColors.ifBlank{tag.secondaryColors},
+ print=if(p.print==0)tag.pattern else p.print,
+ material=p.material.ifBlank{tag.material},
+ warmth=if(p.warmth==0)tag.warmth else p.warmth,
+ dress=if(p.dress==0)tag.dress else p.dress,
+ style=p.style.ifBlank{tag.style},
+ coverage=if(p.coverage==0)tag.coverage else p.coverage,
+ weatherFit=p.weatherFit.ifBlank{tag.weatherFit},
+ occasions=p.occasions.ifBlank{tag.occasions},
+ )
+ }else notice=unclear
  }
  }catch(e:CancellationException){throw e}
  catch(e:Exception){notice=failedOnline}
@@ -194,6 +210,8 @@ import androidx.compose.ui.semantics.*
  Choices(warmthLabel,warmths,p.warmth){p=p.copy(warmth=it)}
  Choices(formality,levels,p.dress){p=p.copy(dress=it)}
  Choices(coverageLabel,coverages,p.coverage){p=p.copy(coverage=it)}
+ Field(materialLabel,p.material){p=p.copy(material=it)}
+ Field(styleLabel,p.style){p=p.copy(style=it)}
  Field(cost,p.price){p=p.copy(price=it.filter(Char::isDigit).take(12))}
  if(!shop)Choices(availability,states,p.status){p=p.copy(status=it)}
  if(p.photo.isNotEmpty()&&tagging==null){
@@ -213,12 +231,13 @@ import androidx.compose.ui.semantics.*
  var outfits by rememberSaveable{mutableStateOf(false)}
  val scope=rules.copy(occasion=occasion,code=code)
  val available=items.filter(scope::allows)
- val matches=rank(available+p,scope,pins=setOf(p.id))
- val similar=available.firstOrNull{Engine.similar(p,it)}
+ val eval by produceState<ShopEvaluation?>(null,p,items,scope){
+ value=withContext(Dispatchers.Default){Engine.evaluateShop(p,items,scope)}
+ }
  if(context)ContextSheet(occasion,code,{context=false}){o,c->occasion=o;code=c}
  if(outfits){
  BackHandler{outfits=false}
- val options=matches.orEmpty()
+ val options=eval?.matches.orEmpty()
  LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(16.dp)){
  item{Hint(s(scopeHint))}
  items(options,key={it.ids.joinToString()}){look->
@@ -230,17 +249,20 @@ import androidx.compose.ui.semantics.*
  }
  Page{
  Photo(p,Modifier.fillMaxWidth().aspectRatio(1.35f),large=true)
- if(matches==null){LinearProgressIndicator(Modifier.fillMaxWidth());return@Page}
- val verdict=when{
- !scope.allows(p)->outsideFilters
- items.isEmpty()->insufficient
- available.isEmpty()->emptyAvailable
- similar!=null->similarLabel
- matches.isEmpty()->noMatches
- matches.size==1->limited
- else->useful
+ val result=eval
+ if(result==null){LinearProgressIndicator(Modifier.fillMaxWidth());return@Page}
+ val matches=result.matches
+ val similar=result.similar
+ val verdict=when(result.verdict){
+ ShopVerdict.OUTSIDE_FILTERS->outsideFilters
+ ShopVerdict.INSUFFICIENT_DATA->insufficient
+ ShopVerdict.EMPTY_AVAILABLE->emptyAvailable
+ ShopVerdict.SIMILAR_OWNED->similarLabel
+ ShopVerdict.NO_MATCHES->noMatches
+ ShopVerdict.LIMITED_MATCHES->limited
+ ShopVerdict.GOOD_ADDITION->useful
  }
- val positive=verdict==useful||verdict==limited
+ val positive=result.verdict==ShopVerdict.GOOD_ADDITION
  Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
  if(positive)Glyph(Symbol.Tick,24,palette.tertiary)
  Text(s(verdict),color=if(positive)palette.tertiary else palette.onSurface,style=MaterialTheme.typography.titleLarge)
@@ -250,7 +272,7 @@ import androidx.compose.ui.semantics.*
  val examples=matches.asSequence().flatMap{it.pieces.asSequence()}.filter{it.id!=p.id}.distinctBy{it.id}.take(3).toList()
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){examples.forEach{Photo(it,Modifier.weight(1f).height(94.dp))}}
  SettingsRow(s(combos),s(countLabel)+" · "+matches.size){outfits=true}
- if(!Engine.complete(available,scope))Hint(s(fills))
+ if(result.fillsGap)Hint(s(fills))
  }else if(items.isNotEmpty()&&scope.allows(p))Gaps(available+p,scope)
  if(p.price.isNotBlank())Hint(s(purchaseDetail)+" · "+p.price)
  Action(s(purchase),true,click=saveAction)

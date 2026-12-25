@@ -15,6 +15,34 @@ The initial review used the working tree based on `0aaed64` on `main`. Use the i
    - Verified live Gemini 3.5 Flash-Lite (`/intent` footwear → `3`, replay → `401`, adversarial → `9`, multimodal `/tag` synthetic T-shirt JPEG → `0`) and live Open-Meteo weather end-to-end through `gateway-0.1.jar` and the Android emulator (`vaa-ai-tag.png`, `vaa-ai-intent.png`, `vaa-weather.png`, 0 crashes, 0 log leaks).
    - Expanded Android instrumentation tests to 7/7 passing (adding plan date validation/packing and local assistant/adversarial text tests) and unit tests to 17/17 passing (adding `everyResultUsesCurrentAvailableObjects`).
    - **Self-review note**: An independent second-agent re-review of this final diff has not yet been executed.
+3. **Phase II implementation & self-review (2026-12-25, Gemini Neon)**:
+   - Implemented Room schema v2 (`MIGRATION_1_2`, `2.json` exported) with structured garment attributes and inspectable/resettable `PreferenceSignal` table.
+   - Upgraded `Engine.kt` with `ColorHarmony`, rich weather rules, 11 occasions, preference learning, diverse top-K reranking, and multi-factor `evaluateShop`; added `EngineEvaluationTest.kt` (8 evaluation tests, total 25/25 JVM tests passing).
+   - Replaced single-category `/intent` UI with grounded tool-calling `POST /assistant` + offline bilingual `AssistantEngine.kt` (English/Kiswahili/mixed, strict tool allowlist, 0 fabricated IDs), upgraded `POST /tag` to structured `TagResult`, and expanded `POST /weather` to 24 Tanzanian cities + Open-Meteo TZ geocoding.
+   - Live smoke testing of the packaged JAR caught a missing `@Autowired` annotation on `Gateway(Providers, ObjectMapper)` (which unit tests masked by calling the constructor directly). Fixed in `Gateway.java`, re-verified `15/15` Maven tests and live Gemini 3.5 Flash-Lite + Open-Meteo endpoints with 0 log leaks.
+   - Cleaned 2 unused string resources (`newOutfit`, `unknownRequest`) to hold Android lint at `0 errors, 3 documented warnings`; verified `8/8` instrumentation tests on isolated API 37 emulator (including `migrationFromV1PreservesWardrobeData`) and in-place Room v1→v2 upgrade on physical Pixel 7 (`0` crashes).
+   - **Self-review note**: Independent second-agent review of the Phase II diff was completed below.
+4. **Independent Phase II review & remediation (2026-12-25, independent reviewer pass)**:
+   - Audited backend (`Gateway.java`, `Providers.java`, `GatewayTest.java`, `infra/compose.yaml`, `infra/.env.example`), Android (`Closet.kt`, `Engine.kt`, `AssistantEngine.kt`, `Online.kt`, `MainActivity.kt`, `Journeys.kt`, `Capture.kt`, `Wardrobe.kt`, `Profile.kt`, `Device.kt`, EN/SW `strings.xml`), Room `1.json`→`2.json` migration, and redesigned screenshots (`docs/evidence/redesign/*.png`).
+   - **Confirmed defects fixed & covered with targeted regression tests**:
+     - **P1 — Consent disclosure accuracy (`strings.xml`, `values-sw/strings.xml`)**: `onlineNotice` omitted that `/assistant` sends basic garment names/tags (no photos) alongside questions; updated both EN and SW notices while keeping 179-string parity.
+     - **P1 — Assistant over-filtering & state leaks (`AssistantEngine.kt`, `Journeys.kt`, `MainActivity.kt`)**:
+       - `detectLocalPlan` set hard `dress` filters for `"comfortable"` (`dress=2`, excluding casual clothes) and occasion keywords (`harusi`/`wedding`/`office`), overriding `ContextRules.target` soft formality. Restricted hard `dress` filters to explicit dress-code words (`formal`/`rasmi`, `smart`/`nadhifu`/`professional`).
+       - `check_item_compatibility` wrote synthetic `"prospective"` ID into `session.selection`; gated via `applyToToday = false` and rendered `previewLook` inline while keeping `session.selection` strictly owned IDs.
+       - `get_outfit_suggestions` synced `updatedDress` and reconciled conflicting `session.pins` with `anchorPin` so `MainActivity` preserves the assistant's grounded selection.
+       - `localKind` matched `"kitenge"`/`"kanga"` before `"shirt"`/`"shati"`/`"skirt"`/`"suruali"`, misclassifying `"Kitenge shirt"` as one-piece (`2`) instead of top (`0`); reordered specific garment types ahead of fabric/one-piece terms and added Tanzanian/Swahili footwear/garment synonyms (`ndala`, `sendo`, `kaptula`, `mkanda`, etc.).
+       - `Today` hid `Ask VaaLeo` when `look == null`; changed to `items.isNotEmpty()` so users can ask wardrobe-gap/compatibility questions even when missing a category.
+     - **P1 — Recommendation & data completeness (`Engine.kt`, `Wardrobe.kt`, `Profile.kt`)**:
+       - Fixed unreachable pure-neutral branch in `ColorHarmony.score` (pure neutrals `3` vs neutral+accent `4`).
+       - Extended rainy-weather open-footwear check to cover Swahili/subcategory terms (`ndala`, `sendo`, `slipper`, `flip`, `subcategory`).
+       - Exposed Phase II attributes (`subcategory`, `material`, `style`, `weatherFit`, `occasions`) in `Wardrobe.kt` search and `Detail` ("More details").
+       - Included `PreferenceSignal` (`preferences`) in `Profile.kt` JSON export and bumped export `"version"` to `2`.
+     - **P2 — Gateway hardening (`Gateway.java`, `Providers.java`)**:
+       - Validated sanitized `message` (`Providers.cleanText`) before `reserve()` so control-char-only `/assistant` requests return `400` without consuming AI budget.
+       - Normalized whitespace in `/weather` city lookup so multi-space names (`"Dar  es  Salaam"`) hit `TZ_CITIES` directly.
+       - Raised `/assistant` `maxTokens` from `220` to `300` to avoid JSON truncation on multi-UUID `excludeIds` + Swahili replies.
+   - **Verification after remediation**: Backend `16/16` (`./mvnw -B -o clean verify`), Android JVM `28/28` (`EngineTest` 17 + `EngineEvaluationTest` 11), Android Lint `0 errors, 3 documented warnings`, `qa/verify.py` (`179` paired strings), `qa/check_secrets.py` (`0` hits), `docker compose config -q` (exit `0`).
+   - **Not re-run in this session**: `JourneyTest` instrumentation suite (`adb devices -l` had no attached emulator/device; last passed `8/8` prior to these post-review edits and must be re-run before release) and live provider smoke test.
 
 ## Findings and disposition (initial independent review)
 

@@ -10,7 +10,7 @@
     <string name="noCity">Chagua jiji</string>
     <string name="noWeather">Hali ya hewa haipatikani</string>
     <string name="event">Shughuli</string>
-    <string name="events">Kawaida|Ofisini|Usaili|Harusi|Safari|Nje|Shuleni</string>
+    <string name="events">Kawaida|Ofisini|Usaili|Harusi|Safari|Nje|Chuo|Kikao|Ibada|Familia|Likizo</string>
     <string name="formality">Mtindo</string>
     <string name="levels">Yoyote / haijulikani|Kawaida|Nadhifu|Rasmi</string>
     <string name="starter">Anza kupanga nguo zako</string>
@@ -38,7 +38,7 @@
     <string name="undo">Tengua</string>
     <string name="noSwap">Hakuna mbadala unaofaa. Jaribu vazi lingine.</string>
     <string name="wardrobe">Fungua nguo zangu</string>
-    <string name="why">Inafaa kwa shughuli hii|Michoro inalingana|Rangi zinaendana|Ina rangi uipendayo|Inafaa kwa joto la sasa|Mchanganyiko mpya</string>
+    <string name="why">Inafaa kwa shughuli hii|Michoro inalingana|Rangi zinazolingana|Ina rangi uipendayo|Inafaa kwa hali ya hewa|Mchanganyiko mpya</string>
     <string name="basic">Tayari kuvaa</string>
     <string name="unlock">Acha kubakiza</string>
     <string name="pin">Bakiza vazi hili</string>
@@ -106,7 +106,7 @@
     <string name="noPhoto">Ondoa picha</string>
     <string name="outsideFilters">Vazi hili halikidhi mtindo au masharti ya kufunika.</string>
     <string name="emptyAvailable">Hakuna mavazi safi yaliyopo yanayokidhi masharti haya.</string>
-    <string name="cities">Dar es Salaam|Dodoma|Arusha|Mwanza</string>
+    <string name="cities">Dar es Salaam|Dodoma|Arusha|Mwanza|Mbeya|Morogoro|Tanga|Zanzibar</string>
     <string name="unclear">Aina haiko wazi. Chagua mwenyewe.</string>
     <string name="calendarExplain">Soma majina na nyakati za matukio yasiyozidi 30 katika siku 30 zijazo kwenye kifaa hiki. Hakiki tukio kabla ya kulihifadhi.</string>
     <string name="calendarPick">Chagua kwenye kalenda</string>
@@ -127,7 +127,7 @@
     <string name="failedOnline">Hatujatambua vazi hili. Chagua aina hapa chini.</string>
     <string name="autoPhoto">Tambua nguo kwenye picha mpya</string>
     <string name="autoNotice">Kila picha mpya ya nguo itatumwa mtandaoni ili kupendekeza aina ya vazi. Tumia picha za nguo pekee. Unaweza kuzima huduma hii kwenye Faragha.</string>
-    <string name="onlineNotice">Jiji ulilochagua na maswali unayotuma pekee ndiyo yanayotumwa mtandaoni. Picha zinahitaji ruhusa tofauti. Epuka taarifa binafsi. Unaweza kuzima wakati wowote.</string>
+    <string name="onlineNotice">Jiji ulilochagua, maswali unayotuma, na majina/lebo za msingi za nguo (bila picha) pekee ndivyo vinavyotumwa mtandaoni kwa huduma za AI na hali ya hewa. Picha zinahitaji ruhusa tofauti. Epuka taarifa binafsi. Unaweza kuzima wakati wowote.</string>
     <string name="allow">Ruhusu</string>
     <string name="stale">Mara ya mwisho</string>
     <string name="useItem">Tumia hili</string>
@@ -139,8 +139,6 @@
     <string name="send">Tuma</string>
     <string name="askIntro">Unataka kubadili vazi lipi?</string>
     <string name="prompts">Badili vazi la juu|Badili vazi la chini|Badili gauni|Badili viatu|Badili koti|Badili kipambo</string>
-    <string name="newOutfit">Jaribu mchanganyiko huu.</string>
-    <string name="unknownRequest">Naweza kubadili vazi moja. Jaribu “badili viatu”.</string>
     <string name="retry">Jaribu tena</string>
     <string name="closetTitle">Nguo zangu</string>
     <string name="clear">Futa</string>
@@ -174,4 +172,10 @@
     <string name="deletePlan">Futa tukio hili?</string>
     <string name="useContext">Tumia shughuli hii leo</string>
     <string name="moreOptions">Chaguo zaidi</string>
+    <string name="materialLabel">Kitambaa (si lazima)</string>
+    <string name="styleLabel">Mtindo wa kawaida (si lazima)</string>
+    <string name="learnedTitle">Mapendeleo yaliyojifunzwa</string>
+    <string name="resetLearned">Futa mapendeleo yaliyojifunzwa</string>
+    <string name="noLearned">Mapendeleo hujifunza polepole kutokana na seti unazovaa au kuruka.</string>
+    <string name="customCity">Mji mwingine wa Tanzania</string>
 </resources>

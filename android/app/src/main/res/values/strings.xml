@@ -10,7 +10,7 @@
     <string name="noCity">Choose city</string>
     <string name="noWeather">Weather unavailable</string>
     <string name="event">Occasion</string>
-    <string name="events">Casual|Office|Interview|Wedding|Travel|Outdoors|School</string>
+    <string name="events">Casual|Office|Interview|Wedding|Travel|Outdoors|University|Meeting|Religious|Family|Holiday</string>
     <string name="formality">Dress code</string>
     <string name="levels">Any / unknown|Casual|Smart|Formal</string>
     <string name="starter">Start your wardrobe</string>
@@ -38,7 +38,7 @@
     <string name="undo">Undo</string>
     <string name="noSwap">No suitable swap. Try a different item.</string>
     <string name="wardrobe">Open wardrobe</string>
-    <string name="why">Matches the occasion|Balanced patterns|Colours tie these pieces together|Includes your favourite colour|Suits the temperature|A fresh combination</string>
+    <string name="why">Matches the occasion|Balanced patterns|Balanced colours|Includes your favourite colour|Suits the weather|A fresh combination</string>
     <string name="basic">Ready to wear</string>
     <string name="unlock">Release item</string>
     <string name="pin">Keep this item</string>
@@ -106,7 +106,7 @@
     <string name="noPhoto">Remove photo</string>
     <string name="outsideFilters">This item does not fit the selected dress code or coverage.</string>
     <string name="emptyAvailable">No clean, available items fit these filters.</string>
-    <string name="cities">Dar es Salaam|Dodoma|Arusha|Mwanza</string>
+    <string name="cities">Dar es Salaam|Dodoma|Arusha|Mwanza|Mbeya|Morogoro|Tanga|Zanzibar</string>
     <string name="unclear">No clear category. Choose it manually.</string>
     <string name="calendarExplain">Read titles and times of up to 30 events in the next 30 days on this device. Review one before saving it here.</string>
     <string name="calendarPick">Choose from calendar</string>
@@ -127,7 +127,7 @@
     <string name="failedOnline">Couldn’t recognize this item. Choose the type below.</string>
     <string name="autoPhoto">Recognize new photos</string>
     <string name="autoNotice">Each new clothing photo will be sent online automatically to suggest a type. Use only photos of clothing. You can turn this off in Privacy.</string>
-    <string name="onlineNotice">Only your selected city and questions you send go online. Photo recognition needs separate permission. Avoid personal details. You can turn this off at any time.</string>
+    <string name="onlineNotice">Only your selected city, questions you send, and basic garment names/tags (no photos) go online to the configured AI and weather services. Photo recognition needs separate permission. Avoid personal details. You can turn this off at any time.</string>
     <string name="allow">Allow</string>
     <string name="stale">Last updated</string>
     <string name="useItem">Use this</string>
@@ -139,8 +139,6 @@
     <string name="send">Send</string>
     <string name="askIntro">Which piece would you like to change?</string>
     <string name="prompts">Change my top|Change my bottoms|Change my dress|Change my shoes|Change my layer|Change my accessory</string>
-    <string name="newOutfit">Try this combination.</string>
-    <string name="unknownRequest">I can help swap one item. Try “change my shoes”.</string>
     <string name="retry">Try again</string>
     <string name="closetTitle">My wardrobe</string>
     <string name="clear">Clear</string>
@@ -174,4 +172,10 @@
     <string name="deletePlan">Delete this event?</string>
     <string name="useContext">Use this occasion today</string>
     <string name="moreOptions">More options</string>
+    <string name="materialLabel">Material (optional)</string>
+    <string name="styleLabel">Style (optional)</string>
+    <string name="learnedTitle">Learned preferences</string>
+    <string name="resetLearned">Reset learned preferences</string>
+    <string name="noLearned">Preferences learn gently from outfits you wear or skip.</string>
+    <string name="customCity">Other Tanzanian town</string>
 </resources>

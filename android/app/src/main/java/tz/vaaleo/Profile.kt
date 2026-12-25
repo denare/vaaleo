@@ -90,12 +90,13 @@ import java.time.temporal.ChronoUnit
             if (uri != null)
                 vm.write {
                     withContext(Dispatchers.IO) {
-                        val data = org.json.JSONObject().put("version", 1)
+                        val data = org.json.JSONObject().put("version", 2)
                         for ((table, name) in
                             listOf(
                                 "Piece" to "wardrobe",
                                 "Plan" to "plans",
                                 "Record" to "history",
+                                "PreferenceSignal" to "preferences",
                             )) {
                             val rows = org.json.JSONArray()
                             vm.db.query("SELECT * FROM " + table, null).use { cursor ->
@@ -170,7 +171,10 @@ import java.time.temporal.ChronoUnit
  }
  Column(Modifier.padding(vertical=12.dp)){
  Action(s(newEvent),true,Symbol.Plus){editor(Plan())}
- if(BuildConfig.CALENDAR)CalendarImport{editor(Plan(label=it.title,start=it.start.replace(' ','T')))}
+ if(BuildConfig.CALENDAR)CalendarImport{
+ val guessed=AssistantEngine.detectOccasion(it.title).let{o->if(o in 0..10)o else 0}
+ editor(Plan(label=it.title,start=it.start.replace(' ','T'),occasion=guessed))
+ }
  }
 }
 @Composable fun ColumnScope.PlanForm(vm:Model,initial:Plan,backAction:()->Unit,done:()->Unit){

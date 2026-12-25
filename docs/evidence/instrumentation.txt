@@ -1,8 +1,8 @@
 
-tz.vaaleo.JourneyTest:.......
+tz.vaaleo.JourneyTest:........
 
-Time: 115.684
+Time: 49.948
 
-OK (7 tests)
+OK (8 tests)
 
 
