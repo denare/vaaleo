@@ -84,6 +84,7 @@ private suspend fun request(
     body: String,
     token: String = "",
     installation: String = "",
+    installationKey: String = "",
     contentType: String = "text/plain;charset=UTF-8",
 ) =
     withContext(Dispatchers.IO) {
@@ -98,8 +99,10 @@ private suspend fun request(
             con.instanceFollowRedirects = false
             con.doOutput = true
             con.setRequestProperty("Content-Type", contentType)
-            if (route == "/session" && installation.isNotEmpty())
+            if (installation.isNotEmpty())
                 con.setRequestProperty("X-Installation", installation)
+            if (route == "/session" && installationKey.isNotEmpty())
+                con.setRequestProperty("X-Installation-Key", installationKey)
             if (token.isNotEmpty()) con.setRequestProperty("Authorization", "Bearer " + token)
             con.outputStream.use { it.write(body.toByteArray()) }
             check(con.responseCode == 200)
@@ -125,13 +128,23 @@ suspend fun forecast(city: String): Weather {
         .also { require(it.fresh() && it.temp in -30.0..60.0) }
 }
 
-private suspend fun acquireToken(prefs: android.content.SharedPreferences): String {
+private suspend fun acquireToken(prefs: android.content.SharedPreferences): Pair<String, String> {
     require(prefs.getBoolean("online", false))
     val session =
-        request("/session", "start", installation = prefs.getString("installation", "").orEmpty())
+        request(
+            "/session",
+            "start",
+            installation = prefs.getString("installation", "").orEmpty(),
+            installationKey = prefs.getString("installation_key", "").orEmpty(),
+        )
     check(prefs.getBoolean("online", false))
-    prefs.edit { putString("installation", session.getString("installation")) }
-    return session.getString("token")
+    val installation = session.getString("installation")
+    val secret = session.optString("secret", "")
+    prefs.edit {
+        putString("installation", installation)
+        if (secret.isNotEmpty()) putString("installation_key", secret)
+    }
+    return session.getString("token") to installation
 }
 
 suspend fun recognizeGarment(
@@ -139,8 +152,8 @@ suspend fun recognizeGarment(
     prefs: android.content.SharedPreferences,
 ): TagSuggestion {
     require(base64Jpeg.isNotBlank())
-    val token = acquireToken(prefs)
-    val data = request("/tag", base64Jpeg, token)
+    val (token, installation) = acquireToken(prefs)
+    val data = request("/tag", base64Jpeg, token, installation = installation)
     return TagSuggestion(
         kind = data.optInt("kind", 9),
         name = data.optString("name", ""),
@@ -167,7 +180,7 @@ suspend fun askAssistantRemote(
     prefs: android.content.SharedPreferences,
 ): RemoteAssistantPlan {
     require(message.isNotBlank())
-    val token = acquireToken(prefs)
+    val (token, installation) = acquireToken(prefs)
     val wardrobe = JSONArray()
     items.filter { it.status == 0 }.take(80).forEach { p ->
         wardrobe.put(
@@ -188,7 +201,14 @@ suspend fun askAssistantRemote(
             .put("weather", weatherSummary)
             .put("wardrobe", wardrobe)
             .toString()
-    val data = request("/assistant", payload, token, contentType = "application/json;charset=UTF-8")
+    val data =
+        request(
+            "/assistant",
+            payload,
+            token,
+            installation = installation,
+            contentType = "application/json;charset=UTF-8",
+        )
     val args = data.optJSONObject("args") ?: JSONObject()
     val excludes = mutableListOf<String>()
     val arr = args.optJSONArray("excludeIds")
@@ -211,7 +231,7 @@ suspend fun infer(input: String, image: Boolean, prefs: android.content.SharedPr
     return if (image) recognizeGarment(input, prefs).kind
     else {
         require(input.isNotBlank())
-        val token = acquireToken(prefs)
-        request("/intent", input, token).getInt("kind")
+        val (token, installation) = acquireToken(prefs)
+        request("/intent", input, token, installation = installation).getInt("kind")
     }
 }

@@ -324,4 +324,54 @@ class EngineEvaluationTest {
         val shopOut = AssistantEngine.execute(shopPlan, null, tanzanianWardrobe, ContextRules(), emptyList(), emptySet(), swahili = false)
         assertFalse(shopOut.applyToToday)
     }
+
+    @Test
+    fun groundedExplanationsNeverClaimUnverifiedWeatherColorOrOccasion() {
+        // Minimal untagged items: no colour, no warmth, no dress, no occasions, no weather
+        val untagged = listOf(
+            Piece("u1", "Shirt", 0),
+            Piece("u2", "Trousers", 1),
+            Piece("u3", "Shoes", 3),
+        )
+        val rulesNoWeather = ContextRules(occasion = 1)
+        val lookNoWeather = Engine.suggest(untagged, rulesNoWeather).first()
+        val expNoWeather = Engine.explain(lookNoWeather, rulesNoWeather, swahili = false)
+        assertFalse(expNoWeather.confirmed.any { it.contains("Weather", true) })
+        assertFalse(expNoWeather.confirmed.any { it.contains("colour", true) })
+        assertFalse(expNoWeather.confirmed.any { it.contains("Office", true) })
+        assertTrue(expNoWeather.uncertain.any { it.contains("Weather not checked", true) })
+        assertTrue(expNoWeather.uncertain.any { it.contains("Colour harmony unconfirmed", true) })
+        assertTrue(expNoWeather.uncertain.any { it.contains("Office fit unconfirmed", true) })
+
+        // Even with rainy weather active, untagged generic "Shoes" must NOT claim rain suitability
+        val rainyRules = ContextRules(occasion = 0, rainy = true)
+        val rainyLook = Engine.suggest(untagged, rainyRules).first()
+        assertFalse(4 in rainyLook.reasons)
+        val expRainy = Engine.explain(rainyLook, rainyRules, swahili = false)
+        assertFalse(expRainy.confirmed.any { it.contains("Weather", true) })
+        assertTrue(expRainy.uncertain.any { it.contains("Weather fit unconfirmed", true) })
+
+        // Assistant explain_outfit ignores unverified LLM reply and reports Confirmed vs Unconfirmed
+        val hallucinatedRemote = RemoteAssistantPlan(
+            tool = "explain_outfit",
+            reply = "Great waterproof outfit with perfect colour harmony for your office!",
+        )
+        val assistantOut = AssistantEngine.execute(hallucinatedRemote, rainyLook, untagged, rainyRules, emptyList(), emptySet(), swahili = false)
+        assertFalse(assistantOut.message.contains("waterproof", true))
+        assertTrue(assistantOut.message.contains("Unconfirmed:"))
+
+        // Well-tagged outfit in hot humid Dar es Salaam confirms weather, occasion, and actual colours
+        val verifiedRules = ContextRules(occasion = 1, hot = true, humid = true)
+        val verifiedLook = Engine.suggest(tanzanianWardrobe, verifiedRules).first()
+        val verifiedExp = Engine.explain(verifiedLook, verifiedRules, swahili = false)
+        assertTrue(verifiedExp.confirmed.any { it.startsWith("Weather:") && it.contains("cotton", true) })
+        assertTrue(verifiedExp.confirmed.any { it.contains("Office", true) })
+        assertTrue(verifiedExp.confirmed.any { it.startsWith("Balanced colours") })
+        assertTrue(verifiedExp.uncertain.isEmpty())
+
+        // Kiswahili grounded explanation distinguishes Imethibitishwa vs Haijathibitishwa
+        val swExp = Engine.explain(lookNoWeather, rulesNoWeather, swahili = true)
+        assertTrue(swExp.detail.contains("Haijathibitishwa:"))
+        assertFalse(swExp.detail.contains("inafaa mvua"))
+    }
 }

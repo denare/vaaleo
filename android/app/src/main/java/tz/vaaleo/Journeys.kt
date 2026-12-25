@@ -141,9 +141,12 @@ fun rank(
  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
  OutfitComposition(look,valid){session.picked=it.id;session.selection=look.ids;push("swap")}
  }
- val reasons=words(why)
- val index=listOf(4,0,3,1,2,5).firstOrNull{it in look.reasons}
- Text(if(index==null)s(basic) else reasons[index],style=MaterialTheme.typography.titleMedium)
+ val sw=LocalContext.current.prefs().getString("lang","en")=="sw"
+ val explanation=remember(look,rules,sw){Engine.explain(look,rules,sw)}
+ Text(explanation.headline,style=MaterialTheme.typography.titleMedium)
+ if(explanation.uncertain.isNotEmpty()){
+  Hint(explanation.uncertain.take(2).joinToString(" · "))
+ }
  val day=time.toLocalDate().toString()
  val ids=look.ids.sorted().joinToString(",")
  fun record(isWear:Boolean){

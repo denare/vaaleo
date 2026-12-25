@@ -7,6 +7,7 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.Semaphore;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.*;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.http.*;
@@ -17,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 public class Gateway {
  public static void main(String[] args) { SpringApplication.run(Gateway.class, args); }
 
- record Session(String token, String installation) {}
+ record Session(String token, String installation, String secret) {}
  record Match(int kind) {}
  record TagResult(
   int kind, String name, String subcategory, String color, String secondaryColors,
@@ -30,23 +31,34 @@ public class Gateway {
  record Weather(
   double temp, long time, double minTemp, double maxTemp,
   int humidity, double windKmh, int rainProb, String city) {}
- record Grant(String ip, Instant expiry) {}
+ record Grant(String installation, String ip, Instant expiry) {}
 
  private final Map<String, Grant> grants = new HashMap<>();
- private final Map<String, Integer> usage = new HashMap<>();
  private final Map<String, Weather> cache = new HashMap<>();
  private final Semaphore slots = new Semaphore(3);
- private final Map<String, Integer> installs = new HashMap<>();
- private final Map<String, Long> lastSeen = new HashMap<>();
- private long window;
- private int spent;
  private final Providers providers;
  private final ObjectMapper json;
+ private final QuotaStore quota;
+ private final boolean trustProxyHeaders;
 
  @Autowired
- Gateway(Providers providers, ObjectMapper json) {
+ Gateway(
+  Providers providers,
+  ObjectMapper json,
+  QuotaStore quota,
+  @Value("${TRUST_PROXY_HEADERS:false}") boolean trustProxyHeaders) {
   this.providers = providers;
   this.json = json;
+  this.quota = quota;
+  this.trustProxyHeaders = trustProxyHeaders;
+ }
+
+ Gateway(Providers providers, ObjectMapper json, QuotaStore quota) {
+  this(providers, json, quota, false);
+ }
+
+ Gateway(Providers providers, ObjectMapper json) {
+  this(providers, json, new QuotaStore(json, null), false);
  }
 
  Gateway(Providers providers) {
@@ -55,7 +67,11 @@ public class Gateway {
 
  @GetMapping("/health")
  Map<String, Object> health() {
-  return Map.of("status", "up", "ai", providers.activeProvider(), "weather", providers.weatherEnabled());
+  return Map.of(
+   "status", "up",
+   "ai", providers.activeProvider(),
+   "weather", providers.weatherEnabled(),
+   "durableQuota", quota.isDurable());
  }
 
  static class Denied extends RuntimeException {
@@ -71,47 +87,52 @@ public class Gateway {
   return ResponseEntity.status(status).body(Map.of("error", status, "trace", trace));
  }
 
- synchronized void check(String ip) {
-  long now = Instant.now().getEpochSecond() / 3600;
-  if (window != now) {
-   usage.clear();
-   installs.clear();
-   lastSeen.values().removeIf(hour -> now - hour >= 24);
-   spent = 0;
-   window = now;
+ String clientIp(HttpServletRequest req) {
+  if (trustProxyHeaders) {
+   String xff = req.getHeader("X-Forwarded-For");
+   if (xff != null && !xff.isBlank()) {
+    String first = xff.split(",")[0].trim();
+    if (!first.isEmpty() && first.length() <= 64) return first;
+   }
   }
-  if (usage.size() >= 3000 || usage.merge(ip, 1, Integer::sum) > 30) throw new Denied(429);
+  return req.getRemoteAddr();
+ }
+
+ synchronized void check(String ip) {
+  quota.checkIp(ip, false);
  }
 
  @PostMapping(value = "/session", consumes = "text/plain")
  synchronized Session enroll(HttpServletRequest req) {
-  String ip = req.getRemoteAddr();
-  check(ip);
+  String ip = clientIp(req);
   if (!providers.enabled()) throw new Denied(503);
   grants.values().removeIf(g -> !g.expiry.isAfter(Instant.now()));
   if (grants.size() >= 500) throw new Denied(429);
-  String installation = req.getHeader("X-Installation");
-  if (installation == null || !lastSeen.containsKey(installation)) {
-   if (lastSeen.size() >= 10000 || usage.merge("enroll:" + ip, 1, Integer::sum) > 3) throw new Denied(429);
-   installation = UUID.randomUUID().toString();
-  }
-  lastSeen.put(installation, window);
-  if (installs.merge(installation, 1, Integer::sum) > 8) throw new Denied(429);
+  var enrolled = quota.enroll(ip, req.getHeader("X-Installation"), req.getHeader("X-Installation-Key"));
   String token = UUID.randomUUID().toString();
-  grants.put("Bearer " + token, new Grant(ip, Instant.now().plusSeconds(90)));
-  return new Session(token, installation);
+  grants.put("Bearer " + token, new Grant(enrolled.installation(), ip, Instant.now().plusSeconds(90)));
+  return new Session(token, enrolled.installation(), enrolled.secret());
  }
 
  synchronized void consume(HttpServletRequest req) {
-  check(req.getRemoteAddr());
+  String ip = clientIp(req);
   Grant grant = grants.remove(req.getHeader("Authorization"));
-  if (grant == null || !grant.ip.equals(req.getRemoteAddr()) || !grant.expiry.isAfter(Instant.now()))
+  if (grant == null || !grant.expiry.isAfter(Instant.now())) {
+   quota.checkIp(ip, false);
    throw new Denied(401);
+  }
+  String inst = req.getHeader("X-Installation");
+  boolean sameIp = grant.ip.equals(ip);
+  boolean sameInstall = inst != null && inst.trim().equals(grant.installation);
+  if (!sameIp && !sameInstall) {
+   quota.checkIp(ip, false);
+   throw new Denied(401);
+  }
+  quota.checkIp(ip, true);
  }
 
  synchronized void reserve() {
-  if (spent >= providers.cap) throw new Denied(429);
-  spent++;
+  quota.reserve(providers.cap);
  }
 
  static String read(HttpServletRequest req, int max) throws Exception {
@@ -161,7 +182,7 @@ public class Gateway {
 
  @PostMapping(value = "/weather", consumes = "text/plain")
  Weather forecast(HttpServletRequest req) throws Exception {
-  check(req.getRemoteAddr());
+  check(clientIp(req));
   String city = read(req, 60).toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
   synchronized (cache) {
    var old = cache.get(city);

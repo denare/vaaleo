@@ -1,8 +1,18 @@
-
-tz.vaaleo.JourneyTest:........
-
-Time: 49.948
-
-OK (8 tests)
-
-
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="10" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-25T14:22:39" hostname="localhost">
+  <testsuite name="tz.vaaleo.JourneyTest" tests="10" failures="0" errors="0" skipped="0" time="38.639" timestamp="2026-12-25T14:22:39" hostname="localhost">
+    <properties>
+      <property name="device" value="27141FDH2003RS" />
+    </properties>
+    <testcase name="planningValidationAndPacking" classname="tz.vaaleo.JourneyTest" time="5.244" />
+    <testcase name="localAssistantSwapAndAdversarialText" classname="tz.vaaleo.JourneyTest" time="3.015" />
+    <testcase name="deletionScrubsReferences" classname="tz.vaaleo.JourneyTest" time="0.967" />
+    <testcase name="migrationFromV1PreservesWardrobeData" classname="tz.vaaleo.JourneyTest" time="1.141" />
+    <testcase name="manualEntry" classname="tz.vaaleo.JourneyTest" time="4.816" />
+    <testcase name="languageSwitch" classname="tz.vaaleo.JourneyTest" time="2.266" />
+    <testcase name="shoppingPurchaseUsesOwnedItemsOnce" classname="tz.vaaleo.JourneyTest" time="2.567" />
+    <testcase name="wardrobe500ItemScrollingAndAccessibilityLabels" classname="tz.vaaleo.JourneyTest" time="15.559" />
+    <testcase name="rebootAndTimezoneReminderReschedule" classname="tz.vaaleo.JourneyTest" time="0.867" />
+    <testcase name="swapsLogsAndExclusions" classname="tz.vaaleo.JourneyTest" time="2.197" />
+  </testsuite>
+</testsuites>

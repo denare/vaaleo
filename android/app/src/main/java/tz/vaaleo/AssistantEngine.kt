@@ -180,10 +180,7 @@ object AssistantEngine {
                             if (swahili) "Hakuna mbadala mwingine safi kwenye nguo zako." else "No other clean alternative fits right now.",
                         )
                     } else {
-                        val reply =
-                            plan.reply.ifBlank {
-                                if (swahili) "Jaribu seti hii mpya." else "Try this combination."
-                            }
+                        val reply = if (swahili) "Jaribu seti hii mpya." else "Try this combination."
                         AssistantOutcome("replace_garment", reply, look = swap)
                     }
                 }
@@ -203,10 +200,7 @@ object AssistantEngine {
                         updatedOccasion = if (plan.occasion in 0..10) plan.occasion else null,
                     )
                 } else {
-                    val reply =
-                        plan.reply.ifBlank {
-                            if (swahili) "Hii ni seti inayofaa kutoka kwenye nguo zako." else "Here is a grounded outfit from your wardrobe."
-                        }
+                    val reply = Engine.explain(chosen, nextRules, swahili).detail
                     AssistantOutcome(
                         "get_outfit_suggestions",
                         reply,
@@ -225,19 +219,7 @@ object AssistantEngine {
                         if (swahili) "Ongeza nguo kwanza ili kupata maelezo." else "Add clothes first to explain an outfit.",
                     )
                 } else {
-                    val names = currentLook.pieces.joinToString(" + ") { it.name }
-                    val weatherNote =
-                        when {
-                            rules.rainy -> if (swahili) "inafaa mvua" else "suits rainy weather"
-                            rules.hot == true -> if (swahili) "nyepesi kwa joto" else "light for warm weather"
-                            rules.hot == false -> if (swahili) "inafaa baridi" else "warm for cool weather"
-                            else -> if (swahili) "inaendana na shughuli yako" else "fits your chosen occasion"
-                        }
-                    val reply =
-                        plan.reply.ifBlank {
-                            if (swahili) "$names: $weatherNote na rangi zinaendana."
-                            else "$names: $weatherNote with balanced colours from your wardrobe."
-                        }
+                    val reply = Engine.explain(currentLook, rules, swahili).detail
                     AssistantOutcome("explain_outfit", reply, look = currentLook)
                 }
             }

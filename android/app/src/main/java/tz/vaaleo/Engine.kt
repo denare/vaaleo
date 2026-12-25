@@ -48,6 +48,13 @@ data class Look(val pieces: List<Piece>, val points: Int, val reasons: List<Int>
         get() = pieces.map { it.id }
 }
 
+data class OutfitExplanation(
+    val confirmed: List<String>,
+    val uncertain: List<String>,
+    val headline: String,
+    val detail: String,
+)
+
 enum class ShopVerdict {
     OUTSIDE_FILTERS,
     INSUFFICIENT_DATA,
@@ -163,10 +170,21 @@ object Engine {
     private val breathable = setOf("cotton", "linen", "silk", "kitenge", "kanga", "chiffon", "rayon")
     private val heavy = setOf("wool", "fleece", "denim", "leather", "knit", "velvet", "corduroy")
     private val openFootwear = setOf("sandal", "ndala", "sendo", "slipper", "flip")
+    private val closedFootwear =
+        setOf("boot", "loafer", "sneaker", "trainer", "oxford", "brogue", "derby", "moccasin", "closed", "ngozi")
+    private val occasionNamesEn =
+        listOf("Casual", "Office", "Interview", "Wedding", "Travel", "Outdoors", "University", "Meeting", "Religious", "Family", "Holiday")
+    private val occasionNamesSw =
+        listOf("Kawaida", "Ofisini", "Usaili", "Harusi", "Safari", "Nje", "Chuo", "Kikao", "Ibada", "Familia", "Likizo")
 
     private fun isOpenFootwear(p: Piece): Boolean {
         val text = "${p.name} ${p.subcategory}".lowercase()
         return openFootwear.any { text.contains(it) }
+    }
+
+    private fun isClosedFootwear(p: Piece): Boolean {
+        val text = "${p.name} ${p.subcategory}".lowercase()
+        return !isOpenFootwear(p) && closedFootwear.any { text.contains(it) }
     }
 
     fun complete(items: List<Piece>, rules: ContextRules): Boolean {
@@ -289,10 +307,12 @@ object Engine {
                                 reasons.add(index)
                             }
                         }
-                        // 0: Matches the occasion / formality
+                        // 0: Matches the occasion / formality (confirmed only with matching dress or non-conflicting occasion tag)
                         val occasionTagged =
                             parts.any { p -> p.occasions.split(",").any { it.trim().equals(occKey, true) } }
-                        award(parts.all { it.dress == rules.target } || occasionTagged, 6, 0)
+                        val formalityClash =
+                            parts.any { it.dress != 0 && kotlin.math.abs(it.dress - rules.target) >= 2 }
+                        award(parts.all { it.dress == rules.target } || (occasionTagged && !formalityClash), 6, 0)
                         score += parts.count { it.dress == rules.target }
                         // 1: Balanced patterns
                         award(parts.all { it.print != 0 } && parts.count { it.print == 2 } <= 1, 2, 1)
@@ -318,31 +338,35 @@ object Engine {
                             3,
                             3,
                         )
-                        // 4: Weather suitability (temp, humidity breathability, rain, wind/cool evening)
-                        val weatherMatch =
-                            (rules.hot != null &&
+                        // 4: Weather suitability (requires active weather context and positive garment attributes, without weather conflicts)
+                        val heavyInHeat =
+                            rules.hot == true && body.any { p -> heavy.any { p.material.lowercase().contains(it) } }
+                        val openInRain = rules.rainy && shoe != null && isOpenFootwear(shoe)
+                        val tempMatch =
+                            rules.hot != null &&
+                                !heavyInHeat &&
                                 body.all {
                                     it.warmth == (if (rules.hot) 1 else 2) ||
                                         (rules.hot && it.weatherFit in setOf("hot", "warm")) ||
                                         (!rules.hot && it.weatherFit == "cool")
-                                }) ||
-                                (rules.humid &&
-                                    body.any { p -> breathable.any { p.material.lowercase().contains(it) } }) ||
-                                (rules.rainy &&
-                                    parts.any {
-                                        it.weatherFit == "rain" ||
-                                            (it.kind == 3 && !isOpenFootwear(it))
-                                    })
-                        award(weatherMatch, 4, 4)
-                        if (rules.hot == true && body.any { p -> heavy.any { p.material.lowercase().contains(it) } }) {
-                            score -= 2
-                        }
-                        if (rules.rainy && shoe != null && isOpenFootwear(shoe)) {
-                            score -= 2
-                        }
-                        if ((rules.windy || rules.coolEvening) && parts.any { it.kind == 4 || it.warmth == 2 }) {
-                            score += 2
-                        }
+                                }
+                        val humidMatch =
+                            rules.humid &&
+                                !heavyInHeat &&
+                                body.any { p -> breathable.any { p.material.lowercase().contains(it) } }
+                        val rainMatch =
+                            rules.rainy &&
+                                !openInRain &&
+                                parts.any {
+                                    it.weatherFit == "rain" || (it.kind == 3 && isClosedFootwear(it))
+                                }
+                        val windCoolMatch =
+                            (rules.windy || rules.coolEvening) &&
+                                parts.any { it.kind == 4 || it.warmth == 2 }
+                        award(tempMatch || humidMatch || rainMatch || windCoolMatch, 4, 4)
+                        if (heavyInHeat) score -= 2
+                        if (openInRain) score -= 2
+                        if (windCoolMatch) score += 2
                         // 5: Freshness / outside recent wear and feedback
                         award(parts.none { it.id in penalties }, 2, 5)
                         score -= parts.sumOf { penalties[it.id] ?: 0 }
@@ -368,5 +392,158 @@ object Engine {
         }
         diverse.addAll(remaining)
         return diverse
+    }
+
+    /**
+     * Produces a strictly grounded explanation derived only from actual garment attributes
+     * and verified scoring results, clearly distinguishing confirmed compatibility from uncertainty.
+     */
+    fun explain(look: Look, rules: ContextRules, swahili: Boolean = false): OutfitExplanation {
+        val parts = look.pieces
+        val body = parts.filter { it.kind in 0..2 }
+        val confirmed = mutableListOf<String>()
+        val uncertain = mutableListOf<String>()
+
+        val hasWeatherContext =
+            rules.hot != null || rules.rainy || rules.humid || rules.windy || rules.coolEvening
+        if (4 in look.reasons && hasWeatherContext) {
+            val weatherBits = mutableListOf<String>()
+            if (rules.hot == true && body.all { it.warmth == 1 || it.weatherFit in setOf("hot", "warm") }) {
+                weatherBits.add(if (swahili) "nguo nyepesi kwa joto" else "light warmth for warm weather")
+            } else if (rules.hot == false && body.all { it.warmth == 2 || it.weatherFit == "cool" }) {
+                weatherBits.add(if (swahili) "nguo za joto kwa baridi" else "warm layers for cool weather")
+            }
+            if (rules.humid) {
+                val mats =
+                    body.mapNotNull { p ->
+                        breathable.firstOrNull { p.material.lowercase().contains(it) }
+                    }.distinct()
+                if (mats.isNotEmpty()) {
+                    weatherBits.add(
+                        if (swahili) "vitambaa vyepesi (${mats.joinToString(", ")})"
+                        else "breathable ${mats.joinToString(", ")} for humidity"
+                    )
+                }
+            }
+            if (rules.rainy) {
+                val rainItems =
+                    parts.filter { it.weatherFit == "rain" || (it.kind == 3 && isClosedFootwear(it)) }
+                if (rainItems.isNotEmpty()) {
+                    weatherBits.add(
+                        if (swahili) "inafaa mvua (${rainItems.joinToString(", ") { it.name }})"
+                        else "rain-ready (${rainItems.joinToString(", ") { it.name }})"
+                    )
+                }
+            }
+            if ((rules.windy || rules.coolEvening) && parts.any { it.kind == 4 || it.warmth == 2 }) {
+                weatherBits.add(if (swahili) "ina vazi la kukinga upepo/baridi" else "includes a warm layer for wind/cool evening")
+            }
+            if (weatherBits.isNotEmpty()) {
+                confirmed.add(
+                    if (swahili) "Hali ya hewa: ${weatherBits.joinToString(", ")}"
+                    else "Weather: ${weatherBits.joinToString(", ")}"
+                )
+            }
+        } else if (!hasWeatherContext) {
+            uncertain.add(
+                if (swahili) "Hali ya hewa haijaangaliwa"
+                else "Weather not checked"
+            )
+        } else {
+            uncertain.add(
+                if (swahili) "Ufaafu wa hali ya hewa haujathibitishwa (ongeza joto au kitambaa)"
+                else "Weather fit unconfirmed (add warmth or material)"
+            )
+        }
+
+        val occName =
+            (if (swahili) occasionNamesSw else occasionNamesEn).getOrElse(rules.occasion) {
+                if (swahili) "Kawaida" else "Casual"
+            }
+        if (0 in look.reasons) {
+            val tagged = parts.filter { p -> p.occasions.split(",").any { it.trim().equals(rules.occasionKey, true) } }
+            val note =
+                if (tagged.isNotEmpty()) {
+                    if (swahili) "Inaendana na $occName (${tagged.joinToString(", ") { it.name }})"
+                    else "Matches $occName (${tagged.joinToString(", ") { it.name }})"
+                } else {
+                    if (swahili) "Inaendana na kiwango cha $occName"
+                    else "Matches $occName formality"
+                }
+            confirmed.add(note)
+        } else {
+            val missingFormality = parts.any { it.dress == 0 && it.occasions.isBlank() }
+            uncertain.add(
+                if (missingFormality) {
+                    if (swahili) "Ufaafu wa $occName haujathibitishwa (ongeza mtindo au shughuli)"
+                    else "$occName fit unconfirmed (add formality or occasion tags)"
+                } else {
+                    if (swahili) "Mitindo tofauti kwa $occName"
+                    else "Mixed formality for $occName"
+                }
+            )
+        }
+
+        val colors = parts.map { it.color.trim() }.filter { it.isNotBlank() }
+        if (2 in look.reasons && colors.size >= 2) {
+            confirmed.add(
+                if (swahili) "Rangi zinaendana (${colors.distinct().joinToString(", ")})"
+                else "Balanced colours (${colors.distinct().joinToString(", ")})"
+            )
+        } else if (colors.size < 2) {
+            uncertain.add(
+                if (swahili) "Mlingano wa rangi haujathibitishwa (ongeza rangi za nguo)"
+                else "Colour harmony unconfirmed (add colour tags)"
+            )
+        } else if (ColorHarmony.score(colors) < 0) {
+            uncertain.add(
+                if (swahili) "Rangi zinapingana (${colors.distinct().joinToString(", ")}) — hakiki kwa macho"
+                else "Contrasting colours (${colors.distinct().joinToString(", ")}) — check visually"
+            )
+        } else {
+            uncertain.add(
+                if (swahili) "Mlingano wa rangi haujathibitishwa"
+                else "Colour harmony unconfirmed"
+            )
+        }
+
+        if (1 in look.reasons) {
+            confirmed.add(if (swahili) "Michoro inalingana" else "Balanced patterns")
+        }
+        if (3 in look.reasons) {
+            confirmed.add(
+                if (swahili) "Inaendana na rangi au mtindo uupendao"
+                else "Matches your preferred colour or style"
+            )
+        }
+        if (5 in look.reasons) {
+            confirmed.add(if (swahili) "Hujavaa hivi karibuni" else "Not worn recently")
+        }
+
+        val headline =
+            confirmed.firstOrNull()
+                ?: if (swahili) "Nguo zilizopo zimeunganishwa (sifa hazijathibitishwa)"
+                else "Available pieces combined (attributes unconfirmed)"
+
+        val names = parts.joinToString(" + ") { it.name }
+        val detail =
+            buildString {
+                append(names)
+                if (confirmed.isNotEmpty()) {
+                    append(if (swahili) ". Imethibitishwa: " else ". Confirmed: ")
+                    append(confirmed.joinToString("; "))
+                } else {
+                    append(
+                        if (swahili) ". Hakuna sifa zilizothibitishwa bado"
+                        else ". No confirmed attribute checks yet"
+                    )
+                }
+                if (uncertain.isNotEmpty()) {
+                    append(if (swahili) ". Haijathibitishwa: " else ". Unconfirmed: ")
+                    append(uncertain.joinToString("; "))
+                }
+                append(".")
+            }
+        return OutfitExplanation(confirmed, uncertain, headline, detail)
     }
 }

@@ -10,7 +10,19 @@ services:
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
       AI_HOURLY_CAP: ${AI_HOURLY_CAP:-0}
       WEATHER_ENABLED: ${WEATHER_ENABLED:-false}
+      QUOTA_STATE_PATH: ${QUOTA_STATE_PATH:-/data/quota-state.json}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
+      IP_HOURLY_CAP: ${IP_HOURLY_CAP:-180}
+      IP_UNAUTH_HOURLY_CAP: ${IP_UNAUTH_HOURLY_CAP:-40}
+      IP_ENROLL_HOURLY_CAP: ${IP_ENROLL_HOURLY_CAP:-12}
+      INSTALL_HOURLY_CAP: ${INSTALL_HOURLY_CAP:-8}
+      INSTALL_DAILY_CAP: ${INSTALL_DAILY_CAP:-24}
+    volumes:
+      - quota_data:/data
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
     mem_limit: 512m
+
+volumes:
+  quota_data:

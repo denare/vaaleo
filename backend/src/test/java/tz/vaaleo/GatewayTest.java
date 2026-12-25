@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.fasterxml.jackson.databind.*;
 import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 class GatewayTest {
@@ -37,13 +39,29 @@ class GatewayTest {
  }
 
  @Test void installAndEnrollmentLimits() {
-  String id = gateway.enroll(req).installation();
+  var first = gateway.enroll(req);
+  String id = first.installation();
+  String secret = first.secret();
+  assertFalse(secret.isBlank());
   req.addHeader("X-Installation", id);
-  for (int i = 1; i < 8; i++) assertEquals(id, gateway.enroll(req).installation());
+  req.addHeader("X-Installation-Key", secret);
+  for (int i = 1; i < 8; i++) {
+   var next = gateway.enroll(req);
+   assertEquals(id, next.installation());
+   assertEquals("", next.secret());
+  }
   assertEquals(429, assertThrows(Gateway.Denied.class, () -> gateway.enroll(req)).status);
+
+  // Wrong key for existing installation is rejected with 401
+  var spoof = new MockHttpServletRequest();
+  spoof.addHeader("X-Installation", id);
+  spoof.addHeader("X-Installation-Key", "wrong-secret");
+  assertEquals(401, assertThrows(Gateway.Denied.class, () -> gateway.enroll(spoof)).status);
+
+  // Enrollment flood from same IP is bounded by IP_ENROLL_HOURLY_CAP (12)
   req.removeHeader("X-Installation");
-  gateway.enroll(req);
-  gateway.enroll(req);
+  req.removeHeader("X-Installation-Key");
+  for (int i = 1; i < 12; i++) gateway.enroll(req);
   assertEquals(429, assertThrows(Gateway.Denied.class, () -> gateway.enroll(req)).status);
  }
 
@@ -55,7 +73,7 @@ class GatewayTest {
  }
 
  @Test void quota() {
-  for (int i = 0; i < 30; i++) gateway.check("a");
+  for (int i = 0; i < 40; i++) gateway.check("a");
   assertEquals(429, assertThrows(Gateway.Denied.class, () -> gateway.check("a")).status);
  }
 
@@ -92,11 +110,16 @@ class GatewayTest {
 
  @Test void invalidInputsDoNotConsumeBudget() throws Exception {
   String installation = null;
+  String secret = null;
   for (int i = 0; i < 6; i++) {
    var request = new MockHttpServletRequest();
-   if (installation != null) request.addHeader("X-Installation", installation);
+   if (installation != null) {
+    request.addHeader("X-Installation", installation);
+    request.addHeader("X-Installation-Key", secret);
+   }
    var session = gateway.enroll(request);
    installation = session.installation();
+   if (!session.secret().isBlank()) secret = session.secret();
    request.addHeader("Authorization", "Bearer " + session.token());
    request.setContent(switch (i) {
     case 0 -> new byte[0];
@@ -258,5 +281,71 @@ class GatewayTest {
   var w = gateway.forecast(wReq);
   assertEquals("dar es salaam", w.city());
   assertEquals(1, calls);
+ }
+
+ @Test void durableQuotaSurvivesBackendRestart(@TempDir Path dir) throws Exception {
+  Path stateFile = dir.resolve("quota-state.json");
+  var store1 = new QuotaStore(json, stateFile);
+  var gw1 = new Gateway(fake, json, store1);
+  assertEquals(true, gw1.health().get("durableQuota"));
+
+  var s1 = gw1.enroll(new MockHttpServletRequest());
+  var r1 = new MockHttpServletRequest();
+  r1.addHeader("Authorization", "Bearer " + s1.token());
+  r1.addHeader("X-Installation", s1.installation());
+  r1.setContent("change shoes".getBytes(StandardCharsets.UTF_8));
+  assertEquals(3, gw1.match(r1).kind());
+
+  // Simulate full process restart with new Gateway + QuotaStore reading same file
+  var store2 = new QuotaStore(json, stateFile);
+  var gw2 = new Gateway(fake, json, store2);
+
+  // Same installation secret must still verify after restart; wrong secret must fail 401
+  var badKey = new MockHttpServletRequest();
+  badKey.addHeader("X-Installation", s1.installation());
+  badKey.addHeader("X-Installation-Key", "forged");
+  assertEquals(401, assertThrows(Gateway.Denied.class, () -> gw2.enroll(badKey)).status);
+
+  var goodKey = new MockHttpServletRequest();
+  goodKey.addHeader("X-Installation", s1.installation());
+  goodKey.addHeader("X-Installation-Key", s1.secret());
+  var s2 = gw2.enroll(goodKey);
+  assertEquals(s1.installation(), s2.installation());
+
+  // Second AI call uses the 2nd and final slot of cap=2
+  var r2 = new MockHttpServletRequest();
+  r2.addHeader("Authorization", "Bearer " + s2.token());
+  r2.addHeader("X-Installation", s2.installation());
+  r2.setContent("change shoes".getBytes(StandardCharsets.UTF_8));
+  assertEquals(3, gw2.match(r2).kind());
+
+  // Restart again: cap=2 is STILL exhausted, must return 429
+  var store3 = new QuotaStore(json, stateFile);
+  var gw3 = new Gateway(fake, json, store3);
+  var s3 = gw3.enroll(goodKey);
+  var r3 = new MockHttpServletRequest();
+  r3.addHeader("Authorization", "Bearer " + s3.token());
+  r3.addHeader("X-Installation", s3.installation());
+  r3.setContent("change shoes".getBytes(StandardCharsets.UTF_8));
+  assertEquals(429, assertThrows(Gateway.Denied.class, () -> gw3.match(r3)).status);
+ }
+
+ @Test void sharedMobileIpCgnatAndRoamingWorkFairly(@TempDir Path dir) throws Exception {
+  Path stateFile = dir.resolve("cgnat-quota.json");
+  // Simulate a CGNAT IP with 10 distinct legitimate users sharing 41.59.1.10
+  var store = new QuotaStore(json, stateFile, 180, 40, 12, 8, 24);
+  var gw = new Gateway(fake, json, store);
+  String sharedIp = "41.59.1.10";
+  for (int user = 0; user < 10; user++) {
+   var enrollReq = new MockHttpServletRequest();
+   enrollReq.setRemoteAddr(sharedIp);
+   var session = gw.enroll(enrollReq);
+   // Simulate user roaming to a different mobile tower IP between /session and consume
+   var callReq = new MockHttpServletRequest();
+   callReq.setRemoteAddr("41.59.1.99");
+   callReq.addHeader("Authorization", "Bearer " + session.token());
+   callReq.addHeader("X-Installation", session.installation());
+   assertDoesNotThrow(() -> gw.consume(callReq));
+  }
  }
 }

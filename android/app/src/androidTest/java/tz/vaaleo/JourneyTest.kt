@@ -274,4 +274,85 @@ class JourneyTest {
             runBlocking { listOf(dress, shoes1, shoes2).forEach { vm.dao.remove(it) } }
         }
     }
+
+    @Test
+    fun wardrobe500ItemScrollingAndAccessibilityLabels() {
+        openEnglish()
+        val vm =
+            compose.runOnIdle {
+                androidx.lifecycle.ViewModelProvider(compose.activity)[Model::class.java]
+            }
+        val base = System.currentTimeMillis()
+        val bulk =
+            List(500) { i ->
+                Piece(
+                    id = "stress-%03d".format(i),
+                    name = "Garment %03d".format(i),
+                    kind = i % 6,
+                    color = listOf("white", "navy", "blue", "black", "brown", "green")[i % 6],
+                    created = base + i,
+                    updated = base + i,
+                )
+            }
+        runBlocking { bulk.forEach { vm.dao.save(it) } }
+        try {
+            press("Wardrobe")
+            ready("Garment 499")
+            val grid = compose.onNode(hasScrollToIndexAction())
+            grid.performScrollToNode(hasText("What is missing?"))
+            ready("What is missing?")
+            grid.performScrollToIndex(0)
+            ready("Garment 499")
+
+            // Audit visible clickable nodes have spoken labels (TalkBack semantics)
+            val clickables = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+            Assert.assertTrue(clickables.isNotEmpty())
+            for (node in clickables) {
+                val hasText = node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text)
+                val hasDesc = node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)
+                val childHasLabel =
+                    node.children.any { ch ->
+                        ch.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Text) ||
+                            ch.config.contains(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)
+                    }
+                Assert.assertTrue("Clickable node missing TalkBack label", hasText || hasDesc || childHasLabel)
+            }
+        } finally {
+            runBlocking { bulk.forEach { vm.dao.remove(it) } }
+        }
+    }
+
+    @Test
+    fun rebootAndTimezoneReminderReschedule() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = ctx.prefs()
+        val prevHour = prefs.getInt("hour", -1)
+        try {
+            prefs.edit().putInt("hour", 7).commit()
+            val receiver = Morning()
+            receiver.onReceive(ctx, android.content.Intent(android.content.Intent.ACTION_BOOT_COMPLETED))
+            val afterBoot =
+                android.app.PendingIntent.getBroadcast(
+                    ctx,
+                    0,
+                    android.content.Intent(ctx, Morning::class.java).setAction("tz.vaaleo.MORNING"),
+                    android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE,
+                )
+            Assert.assertNotNull("Alarm PendingIntent should be scheduled after BOOT_COMPLETED", afterBoot)
+
+            receiver.onReceive(ctx, android.content.Intent(android.content.Intent.ACTION_TIMEZONE_CHANGED))
+            receiver.onReceive(ctx, android.content.Intent(android.content.Intent.ACTION_TIME_CHANGED))
+            val afterTz =
+                android.app.PendingIntent.getBroadcast(
+                    ctx,
+                    0,
+                    android.content.Intent(ctx, Morning::class.java).setAction("tz.vaaleo.MORNING"),
+                    android.app.PendingIntent.FLAG_NO_CREATE or android.app.PendingIntent.FLAG_IMMUTABLE,
+                )
+            Assert.assertNotNull("Alarm PendingIntent should remain scheduled after TIMEZONE_CHANGED/TIME_SET", afterTz)
+        } finally {
+            prefs.edit().putInt("hour", prevHour).commit()
+            ctx.schedule(false)
+        }
+    }
 }

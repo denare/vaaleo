@@ -2,23 +2,23 @@
 
 **Service:** `backend/target/gateway-0.1.jar` (Java 21, Spring Boot 3.5.12)  
 **Transport:** HTTPS required in all non-local environments (`BuildConfig.API` enforces `https://`; debug-only `127.0.0.1:18647` exception when built with `-PlocalGateway`).  
-**Authentication:** Short-lived (90s), single-use, IP-bound Bearer tokens issued via `POST /session` with server-generated `X-Installation` tracking (3 enrollments/IP/hour, 8 grants/installation/hour, 30 requests/IP/hour, process-wide `AI_HOURLY_CAP`, max 3 concurrent upstream calls).
+**Authentication:** Short-lived (90s), single-use Bearer tokens issued via `POST /session` with durable file-backed quota state (`QUOTA_STATE_PATH`, surviving restarts) and cryptographic `X-Installation` + `X-Installation-Key` verification (server stores SHA-256 hash only). CGNAT-safe limits default to 8 grants/installation/hour, 24 grants/installation/day, 12 new enrollments/IP/hour, 40 unauthenticated requests/IP/hour, 180 total requests/IP/hour, process-wide `AI_HOURLY_CAP`, and max 3 concurrent upstream calls.
 
 ## Endpoints
 
 ### `GET /health`
 Returns liveness and non-sensitive capability flags:
 ```json
-{ "status": "up", "ai": "gemini", "weather": true }
+{ "status": "up", "ai": "gemini", "weather": true, "durableQuota": true }
 ```
 
 ### `POST /session` (`text/plain`)
-Optional header: `X-Installation: <server-issued-uuid>`.  
-Returns `200`:
+Optional headers for returning installations: `X-Installation: <server-issued-uuid>` and `X-Installation-Key: <secret>`.  
+Returns `200` (`secret` is returned only on initial enrollment; empty string on returning sessions):
 ```json
-{ "token": "<single-use-uuid>", "installation": "<uuid>" }
+{ "token": "<single-use-uuid>", "installation": "<uuid>", "secret": "<base64url-256bit-or-empty>" }
 ```
-Returns `503` if AI is disabled (`AI_HOURLY_CAP <= 0` or missing provider key), `429` on quota exhaustion.
+Returns `401` if an existing `X-Installation` presents a missing or invalid `X-Installation-Key`, `503` if AI is disabled (`AI_HOURLY_CAP <= 0` or missing provider key), `429` on quota exhaustion.
 
 ### `POST /tag` (`text/plain`, `Authorization: Bearer <token>`)
 Body: Base64-encoded JPEG (`<= 1.6 MB`, decoded dimensions validated `<= 1024×1024`). Invalid inputs return `400`/`413` **without consuming provider budget**.  

@@ -1,30 +1,87 @@
-name: Local product gates
-on: [pull_request, workflow_dispatch]
+name: VaaLeo CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
+
 jobs:
   verify:
+    name: Backend, Android, QA & Security
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
       - uses: android-actions/setup-android@v3
-      - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
-      - run: cd backend && ./mvnw -B clean verify
-      - run: cd android && ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease
-      - run: python3 qa/verify.py
-      - run: python3 qa/check_secrets.py
-      - uses: aquasecurity/trivy-action@0.33.1
+
+      - name: Install Android SDK components
+        run: yes | sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Backend unit tests & package
+        run: cd backend && ./mvnw -B clean verify
+
+      - name: Validate Docker Compose config
+        run: docker compose -f infra/compose.yaml config -q
+
+      - name: Android unit tests, lint, debug APK & release AAB
+        run: cd android && ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease --no-daemon
+
+      - name: String parity & artifact packaging verification
+        run: python3 qa/verify.py
+
+      - name: Secret scanning (source & built archives)
+        run: python3 qa/check_secrets.py
+
+      - name: Dependency, secret & misconfiguration scan (Trivy)
+        uses: aquasecurity/trivy-action@0.33.1
         with:
           scan-type: fs
+          scanners: vuln,secret,misconfig
           severity: HIGH,CRITICAL
           exit-code: '1'
-      - run: sudo chmod 666 /dev/kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+
+  android-instrumentation:
+    name: Android Instrumentation (Emulator)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: yes | sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+
+      - name: Enable KVM
+        run: sudo chmod 666 /dev/kvm || true
+
+      - name: Run instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
-          script: cd android && ./gradlew connectedDebugAndroidTest
+          profile: pixel_6
+          script: cd android && ./gradlew connectedDebugAndroidTest --no-daemon
