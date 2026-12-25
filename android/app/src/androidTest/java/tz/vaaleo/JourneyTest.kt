@@ -278,10 +278,46 @@ class JourneyTest {
     @Test
     fun wardrobe500ItemScrollingAndAccessibilityLabels() {
         openEnglish()
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val vm =
             compose.runOnIdle {
                 androidx.lifecycle.ViewModelProvider(compose.activity)[Model::class.java]
             }
+        val stagedDir = java.io.File(ctx.externalCacheDir, "qa_photos")
+        val stagedFiles =
+            stagedDir
+                .listFiles { f -> f.isFile && f.name.endsWith(".jpg", ignoreCase = true) }
+                ?.sortedBy { it.name }
+                .orEmpty()
+        val fallbackFiles = mutableListOf<java.io.File>()
+        val sourceFiles =
+            if (stagedFiles.isNotEmpty()) stagedFiles
+            else {
+                listOf(0xFF2563EB.toInt(), 0xFF111827.toInt(), 0xFF047857.toInt()).mapIndexed { idx, argb ->
+                    val tmp = java.io.File(ctx.cacheDir, "qa_fallback_$idx.jpg")
+                    val bmp = android.graphics.Bitmap.createBitmap(1200, 900, android.graphics.Bitmap.Config.ARGB_8888)
+                    bmp.eraseColor(argb)
+                    tmp.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+                    bmp.recycle()
+                    fallbackFiles.add(tmp)
+                    tmp
+                }
+            }
+        val compressedPhotos =
+            sourceFiles.map { src ->
+                val outName = ctx.compress(android.net.Uri.fromFile(src))
+                val outFile = ctx.photo(outName)
+                Assert.assertTrue("Compressed photo must exist", outFile.exists() && outFile.length() > 0)
+                val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(outFile.absolutePath, opts)
+                Assert.assertTrue("Compressed photo must decode", opts.outWidth > 0 && opts.outHeight > 0)
+                Assert.assertTrue(
+                    "Longest edge must be <= 960px (got ${opts.outWidth}x${opts.outHeight})",
+                    maxOf(opts.outWidth, opts.outHeight) <= 960,
+                )
+                outName
+            }
+
         val base = System.currentTimeMillis()
         val bulk =
             List(500) { i ->
@@ -290,12 +326,15 @@ class JourneyTest {
                     name = "Garment %03d".format(i),
                     kind = i % 6,
                     color = listOf("white", "navy", "blue", "black", "brown", "green")[i % 6],
+                    photo = compressedPhotos[i % compressedPhotos.size],
                     created = base + i,
                     updated = base + i,
                 )
             }
         runBlocking { bulk.forEach { vm.dao.save(it) } }
         try {
+            // Verify photo-backed Today outfit renders cleanly with real decoded bitmaps
+            ready("Wear this")
             press("Wardrobe")
             ready("Garment 499")
             val grid = compose.onNode(hasScrollToIndexAction())
@@ -319,6 +358,8 @@ class JourneyTest {
             }
         } finally {
             runBlocking { bulk.forEach { vm.dao.remove(it) } }
+            compressedPhotos.forEach { ctx.photo(it).delete() }
+            fallbackFiles.forEach { it.delete() }
         }
     }
 
