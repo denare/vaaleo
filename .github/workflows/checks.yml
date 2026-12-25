@@ -32,16 +32,19 @@ jobs:
       - uses: android-actions/setup-android@v3
 
       - name: Install Android SDK components
-        run: yes | sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
 
       - name: Backend unit tests & package
         run: cd backend && ./mvnw -B clean verify
+
+      - name: Smoke-test the packaged gateway across restart
+        run: python3 qa/gateway_smoke.py
 
       - name: Validate Docker Compose config
         run: docker compose -f infra/compose.yaml config -q
 
       - name: Android unit tests, lint, debug APK & release AAB
-        run: cd android && ./gradlew testDebugUnitTest lintDebug assembleDebug bundleRelease --no-daemon
+        run: cd android && ./gradlew -PstudioQA testDebugUnitTest lintDebug assembleDebug assembleBeta assembleRelease bundleRelease --no-daemon
 
       - name: String parity & artifact packaging verification
         run: python3 qa/verify.py
@@ -57,8 +60,21 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verification-reports
+          path: |
+            backend/target/surefire-reports/
+            android/app/build/reports/
+          retention-days: 7
+
   android-instrumentation:
-    name: Android Instrumentation (Emulator)
+    name: Android Instrumentation (API ${{ matrix.api }})
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 35]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,7 +89,7 @@ jobs:
       - uses: android-actions/setup-android@v3
 
       - name: Install Android SDK components
-        run: yes | sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
 
       - name: Enable KVM
         run: sudo chmod 666 /dev/kvm || true
@@ -81,7 +97,14 @@ jobs:
       - name: Run instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           arch: x86_64
           profile: pixel_6
-          script: cd android && ./gradlew connectedDebugAndroidTest --no-daemon
+          script: cd android && ./gradlew -PstudioQA connectedDebugAndroidTest --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-reports-${{ matrix.api }}
+          path: android/app/build/reports/androidTests/
+          retention-days: 7
