@@ -2,6 +2,17 @@
 
 Codex, Gemini and any successor can own architecture, implementation, debugging, testing, review and release preparation. Keep enough evidence in the repository for another engineer to take over without chat history. Continue autonomously through the closed-beta acceptance criteria within the assigned scope and the owner's authorization.
 
+## Token efficiency (read first before executing)
+
+Minimize token usage on every prompt — every tool call re-sends the full conversation history:
+
+- **Read selectively**: For scoped or follow-up tasks, read only the files and line ranges needed (start with `docs/HANDOFF.md` instead of re-reading every `docs/*.md` file unless your task changes spec, architecture, or release gates).
+- **Batch tool calls**: Issue independent reads, searches, and edits in parallel, and chain related shell commands with `&&` / `;` rather than running one command per turn.
+- **Keep command output small**: Suppress verbose Gradle/Maven/git noise (`-q`, `--quiet`, `--stat`, `tail -n 40`, `grep`) so large logs do not bloat subsequent turns.
+- **Run targeted checks**: Run only the tests/checks relevant to your edit during iteration; save full build/lint/instrumentation suites for final verification.
+- **Avoid unnecessary media**: Do not capture or inspect screenshots/images unless visual verification is explicitly required.
+- **Stay concise**: Keep replies brief and avoid repeating unchanged file contents or checklists. Suggest `/compact` on long threads or a fresh thread for unrelated tasks.
+
 ## Before changing anything
 
 1. Read this file and the owner's [product specification](docs/PRODUCT_SPEC.txt). Sections 9–13 define tests, review and delivery. Keep the original brief intact. Record later owner decisions and any justified deviations in `docs/ADR.md`.
