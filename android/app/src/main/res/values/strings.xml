@@ -178,4 +178,12 @@
     <string name="resetLearned">Reset learned preferences</string>
     <string name="noLearned">Preferences learn gently from outfits you wear or skip.</string>
     <string name="customCity">Other Tanzanian town</string>
+    <string name="studioMode">Top + bottom</string>
+    <string name="studioLocked">Release the pinned item first.</string>
+    <string name="studioEmpty">No available match. Check filters or add clothing.</string>
+    <string name="studioPrevious">Previous</string>
+    <string name="studioNext">Next</string>
+    <string name="studioPosition">%1$d of %2$d</string>
+    <string name="studioApply">Apply outfit</string>
+    <string name="studioAdd">Add top|Add bottom|Add one-piece|Add shoes</string>
 </resources>

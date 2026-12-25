@@ -178,4 +178,12 @@
     <string name="resetLearned">Futa mapendeleo yaliyojifunzwa</string>
     <string name="noLearned">Mapendeleo hujifunza polepole kutokana na seti unazovaa au kuruka.</string>
     <string name="customCity">Mji mwingine wa Tanzania</string>
+    <string name="studioMode">Vazi la juu na la chini</string>
+    <string name="studioLocked">Ondoa kufuli la vazi kwanza.</string>
+    <string name="studioEmpty">Hakuna vazi linalofaa. Angalia vichujio au ongeza vazi.</string>
+    <string name="studioPrevious">Iliyotangulia</string>
+    <string name="studioNext">Inayofuata</string>
+    <string name="studioPosition">%1$d kati ya %2$d</string>
+    <string name="studioApply">Tumia seti hii</string>
+    <string name="studioAdd">Ongeza vazi la juu|Ongeza vazi la chini|Ongeza vazi kamili|Ongeza viatu</string>
 </resources>

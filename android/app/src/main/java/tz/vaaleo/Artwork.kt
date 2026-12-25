@@ -50,6 +50,7 @@ enum class Symbol(val path:String){
  Dress("M8 2h2q2 4 4 0h2l-1 7 5 12H4L9 9ZM9 9h6"),
  Shoe("M3 9l3-3 6 6q2 2 7 2 3 0 3 5H2V9ZM2 16q10 2 19 1M10 10l-2 2"),
  Bag("M5 8h14l2 13H3ZM9 9V6a3 3 0 0 1 6 0v3"),
+ OpenLock("M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0M12 14v3"), Previous("M15 6l-6 6 6 6"),
  Lock("M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3M12 14v3"),
  Shuffle("M3 6h3q3 0 6 6t6 6h3l-3-3m3 3-3 3M3 18h3q2 0 3-2M15 8q1-2 3-2h3l-3-3m3 3-3 3")
 }

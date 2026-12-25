@@ -41,22 +41,22 @@ val palette @Composable get()=MaterialTheme.colorScheme
 val inset @Composable get()=if(with(LocalDensity.current){LocalWindowInfo.current.containerSize.width.toDp()}<360.dp)16.dp else 20.dp
 val corner=RoundedCornerShape(14.dp)
 val bold=FontWeight.SemiBold
-val darkInk=Color(0xff111318)
-val blue=Color(0xff2458e8)
+val darkInk=Color(0xff101827)
+val blue=Color(0xff2554e7)
 @Composable fun VaaTheme(dark:Boolean,content:@Composable ()->Unit){
  val ink=if(dark)Color(0xfff5f7fa) else darkInk
- val muted=if(dark)Color(0xffb5bdca) else Color(0xff5f6673)
- val bg=if(dark)darkInk else White
- val paper=if(dark)Color(0xff191d24) else White
- val tile=if(dark)Color(0xff242832) else Color(0xfff4f5f7)
- val accent=if(dark)Color(0xff8daaff) else blue
- val soft=if(dark)Color(0xff25345f) else Color(0xffedf2ff)
+ val muted=if(dark)Color(0xffb6c1d0) else Color(0xff606b7d)
+ val bg=if(dark)Color(0xff10131b) else Color(0xfff7f8fa)
+ val paper=if(dark)Color(0xff1b2130) else White
+ val tile=if(dark)Color(0xff242832) else Color(0xffeff2f7)
+ val accent=if(dark)Color(0xff8ba6ff) else blue
+ val soft=if(dark)Color(0xff25345f) else Color(0xffeaf0ff)
  val colors=(if(dark)darkColorScheme() else lightColorScheme()).copy(
  background=bg,onBackground=ink, surface=paper,onSurface=ink,
  surfaceVariant=tile,onSurfaceVariant=muted,surfaceContainer=tile,surfaceContainerHigh=paper,surfaceContainerLow=paper,
  primary=accent,onPrimary=bg,primaryContainer=soft,onPrimaryContainer=accent,secondary=accent,onSecondary=bg,secondaryContainer=soft,onSecondaryContainer=accent,
- tertiary=if(dark)Color(0xff71d39c) else Color(0xff16794b),
- outline=muted,outlineVariant=if(dark)Color(0xff303642) else Color(0xffe6e9ef),
+ tertiary=if(dark)Color(0xff71d39c) else Color(0xff137a4b),
+ outline=muted,outlineVariant=if(dark)Color(0xff303642) else Color(0xffe3e7ee),
  inverseSurface=ink,inverseOnSurface=bg,inversePrimary=if(dark)blue else Color(0xffaac2ff),
  error=if(dark)Color(0xffffb4ab) else Color(0xffb42318))
  fun type(size:Int,line:Int,weight:FontWeight=FontWeight.Normal,spacing:Float=0f)=TextStyle(fontSize=size.sp,lineHeight=line.sp,fontWeight=weight,letterSpacing=spacing.sp)
@@ -143,8 +143,8 @@ val blue=Color(0xff2458e8)
 }
 @Composable fun Pill(label:String,active:Boolean=false,arrow:Boolean=false,click:()->Unit){
  Box(Modifier.heightIn(min=48.dp).clip(CircleShape).selectable(active,role=Role.Button,onClick=click),contentAlignment=Alignment.Center){
- Row(Modifier.background(if(active)palette.primary else palette.surfaceVariant,CircleShape).padding(horizontal=16.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically){
- val ink=if(active)palette.onPrimary else palette.onSurface
+ Row(Modifier.background(if(active)palette.primary else if(arrow)palette.primaryContainer else palette.surface,CircleShape).padding(horizontal=16.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically){
+ val ink=if(active)palette.onPrimary else if(arrow)palette.primary else palette.onSurface
  Text(label,color=ink,style=MaterialTheme.typography.bodyMedium,fontWeight=bold)
  if(arrow){Spacer(Modifier.width(6.dp));Glyph(Symbol.Down,16,ink)}
  }
@@ -159,7 +159,7 @@ internal object Photos: LruCache<String,android.graphics.Bitmap>(12*1024*1024){
  override fun sizeOf(key:String,value:android.graphics.Bitmap)=value.allocationByteCount
  fun forget(name:String){remove("1:$name");remove("2:$name")}
 }
-@Composable fun Photo(p:Piece,modifier:Modifier,large:Boolean=false,click:(()->Unit)?=null){
+@Composable fun Photo(p:Piece,modifier:Modifier,large:Boolean=false,caption:Boolean=true,click:(()->Unit)?=null){
  val context=LocalContext.current
  val sample=if(large)1 else 2
  val cacheKey="$sample:"+p.photo
@@ -175,7 +175,7 @@ internal object Photos: LruCache<String,android.graphics.Bitmap>(12*1024*1024){
  if(image!=null)Image(image!!.asImageBitmap(),p.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
  else Column(Modifier.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
  Glyph(listOf(Symbol.Shirt,Symbol.Pants,Symbol.Dress,Symbol.Shoe,Symbol.Hanger,Symbol.Bag)[p.kind],if(large)56 else 30,palette.onSurfaceVariant)
- if(p.name.isNotBlank())Text(p.name,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis)
+ if(caption&&p.name.isNotBlank())Text(p.name,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis)
  }
  }
  }
@@ -183,7 +183,7 @@ internal object Photos: LruCache<String,android.graphics.Bitmap>(12*1024*1024){
 @Composable fun GarmentTile(p:Piece,selected:Boolean=false,click:()->Unit){
  Column(Modifier.clip(corner).clickable(role=Role.Button,onClick=click),verticalArrangement=Arrangement.spacedBy(6.dp)){
  Box{
- Photo(p,Modifier.fillMaxWidth().aspectRatio(1f).then(if(selected)Modifier.border(2.dp,palette.primary,corner)else Modifier))
+ Photo(p,Modifier.fillMaxWidth().aspectRatio(1f).then(if(selected)Modifier.border(2.dp,palette.primary,corner)else Modifier),caption=false)
  if(selected)Box(Modifier.align(Alignment.TopEnd).padding(8.dp).background(palette.primary,CircleShape).padding(4.dp)){Glyph(Symbol.Tick,18,palette.onPrimary)}
  }
  Text(p.name,Modifier.padding(horizontal=2.dp),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)

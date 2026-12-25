@@ -26,14 +26,13 @@ import java.time.temporal.ChronoUnit
 @Composable fun Me(title:String,push:(String)->Unit,panel:(String)->Unit){
  Page{
  Header(title)
- Column{
+ Column(Modifier.background(palette.surface,corner).padding(horizontal=12.dp)){
  SettingsRow(s(prefsTitle),icon=Symbol.Filter){push("style")}
  SettingsRow(s(planning),icon=Symbol.Calendar){push("plans")}
  SettingsRow(s(historyLabel),icon=Symbol.Clock){push("history")}
  SettingsRow(s(remind),icon=Symbol.Bell){push("reminder")}
  }
- DividerLine()
- Column{
+ Column(Modifier.background(palette.surface,corner).padding(horizontal=12.dp)){
  SettingsRow(s(language),icon=Symbol.Globe){panel("language")}
  SettingsRow(s(theme),icon=Symbol.Moon){panel("appearance")}
  SettingsRow(s(privacyTitle),icon=Symbol.Privacy){push("privacy")}

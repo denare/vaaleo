@@ -22,6 +22,7 @@ android {
  }
  buildTypes {
   debug {
+   if (project.hasProperty("studioQA")) applicationIdSuffix ".studio"
    buildConfigField "boolean","CALENDAR","true"
    if (project.hasProperty("localGateway")) buildConfigField "String","API",'"http://127.0.0.1:18647"'
   }

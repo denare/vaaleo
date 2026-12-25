@@ -75,7 +75,7 @@ object AssistantEngine {
         }
 
         // 2. Wardrobe gaps
-        if (Regex("missing|kosekana|need to buy|nunua nini|gap", RegexOption.IGNORE_CASE).containsMatchIn(q)) {
+        if (Regex("missing|kosekan|need to buy|nunua nini|gap", RegexOption.IGNORE_CASE).containsMatchIn(q)) {
             return RemoteAssistantPlan(tool = "wardrobe_gaps", occasion = occ)
         }
 
@@ -190,7 +190,7 @@ object AssistantEngine {
                 val nextOcc = if (plan.occasion in 0..10) plan.occasion else rules.occasion
                 val nextDress = if (plan.dress in 1..3) plan.dress else rules.code
                 val nextRules = rules.copy(occasion = nextOcc, code = nextDress)
-                val locked = if (safeAnchor != null) setOf(safeAnchor) else emptySet()
+                val locked = pins + listOfNotNull(safeAnchor)
                 val looks = Engine.suggest(items, nextRules, logs, locked = locked, avoid = safeExcludes)
                 val chosen = looks.firstOrNull()
                 if (chosen == null) {

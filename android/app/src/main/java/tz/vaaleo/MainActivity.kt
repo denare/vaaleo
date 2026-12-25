@@ -1,6 +1,10 @@
 package tz.vaaleo
 
 import androidx.activity.compose.*
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -43,13 +47,14 @@ class MainActivity : ComponentActivity(){
  }
 }
 @Composable fun BottomTabs(labels:List<String>,route:String,go:(Int)->Unit){
- Column(Modifier.background(palette.background).navigationBarsPadding()){
- DividerLine()
- Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+ val dock=RoundedCornerShape(24.dp)
+ Column(Modifier.navigationBarsPadding().padding(horizontal=12.dp,vertical=6.dp)
+ .shadow(5.dp,dock).background(palette.surface.copy(alpha=.96f),dock).border(1.dp,palette.outlineVariant,dock)){
+ Row(Modifier.fillMaxWidth().padding(4.dp),verticalAlignment=Alignment.CenterVertically){
  labels.forEachIndexed{i,t->
  val selected=route=="$i"
  val ink=if(selected)palette.primary else palette.onSurfaceVariant
- Column(Modifier.weight(if(i==1)1.24f else 1f).heightIn(min=60.dp).selectable(selected,role=Role.Tab){go(i)}.padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterVertically)){
+ Column(Modifier.weight(if(i==1)1.24f else 1f).heightIn(min=52.dp).clip(RoundedCornerShape(18.dp)).background(if(selected)palette.primaryContainer else Color.Transparent).selectable(selected,role=Role.Tab){go(i)}.padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp,Alignment.CenterVertically)){
  Glyph(listOf(Symbol.House,Symbol.Hanger,Symbol.CheckBag,Symbol.User)[i],24,ink,strong=selected)
  Text(t,color=ink,style=MaterialTheme.typography.labelMedium,fontWeight=if(selected)bold else FontWeight.Medium,textAlign=androidxTextCenter)
  }
@@ -141,7 +146,10 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  }
  val session=rememberLookSession()
  val looks=rank(items,rules,logs,session.valid(items,rules))
- val look=looks?.firstOrNull{it.ids==session.selection}?:looks?.firstOrNull()
+ val studio=remember(items,rules,logs,looks,session.selection,session.pins,session.onePiece){
+ looks?.let{Studio(items,rules,logs,it,session.selection,session.valid(items,rules),session.onePiece)}
+ }
+ val look=studio?.look
  Scaffold(containerColor=palette.background,snackbarHost={SnackbarHost(snackbar)},bottomBar={
  if(pref.contains("lang")&&route in listOf("0","1","2","3")) BottomTabs(tabs,route,::go)
  }){pad->
@@ -154,9 +162,9 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  }
  }else{
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
- NavHost(nav,"0"){
+ NavHost(nav,"0",enterTransition={fadeIn(tween(180)) + slideInVertically(tween(180)){it/40}},exitTransition={fadeOut(tween(150))}){
  composable("0"){
- Today(vm,items,logs,plans,rules,session,look,looks,city,current,now,::showCity,::showContext,::addItem,::push,::toast){go(1)}
+ Today(vm,items,logs,plans,rules,session,studio,city,current,now,::showCity,::showContext,::addItem,::push,::toast){go(1)}
  }
  composable("1"){Column(Modifier.fillMaxSize()){Wardrobe(items,logs,rules,::addItem,::push)}}
  composable("2"){ShopEntry(items,::addItem){push("editor/shop/"+it)}}

@@ -267,7 +267,7 @@ class JourneyTest {
             icon("Send")
             ready("Try this combination.")
             ready("Boots")
-            icon("Back")
+            press("Apply outfit")
             ready("Wear this")
             ready("Boots")
         } finally {
