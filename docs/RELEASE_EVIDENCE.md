@@ -1,3 +1,15 @@
+# CI Operationalization & Production Deployment Verification · 2026-12-25
+
+Repository transferred to `denare/vaaleo` (**Private**, owner `denare`, contributor `raphaelJ189`). PR #15 merged into `main` (`2b16a7b`) preserving commit history; superseded Dependabot PRs #2, #3, #4, #5, #7 closed.
+
+| Check | Result | Notes / Evidence |
+|---|---|---|
+| Remote GitHub Actions CI on `main` (`2b16a7b`) | **3/3 jobs passed** | Run [`51840049056`](https://github.com/denare/vaaleo/actions/runs/51840049056): `Backend, Android, QA & Security` (Maven, gateway smoke, Compose, Gradle JVM/lint/APK/AAB, string parity, secret scan, Trivy `v0.36.0`), `Android Instrumentation (API 29)` (14/14), `Android Instrumentation (API 35)` (14/14). |
+| Local Docker production container verification (`backend/Dockerfile`) | **Passed** (exit 0) | Built `eclipse-temurin:21-jre-alpine` image, ran with `--read-only --tmpfs /tmp --cap-drop ALL -m 512m` and named volume `/data` as UID `10001`; verified `/health`, persistent `/data/quota-state.json` across container restart, and `Graceful shutdown complete`. |
+| Online-beta Android configuration (`android/app/build.gradle`) | **Verified** | Removed hardcoded empty `API` override in `beta` buildType so `beta` defaults to offline (`API = ""`) and cleanly accepts `-PapiUrl=https://<VAALEO_DOMAIN>` when building an online-enabled beta. See [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md). |
+
+---
+
 # Final Production Completion & Beta.2 Verification (`v0.1.0-beta.2`) · 2026-12-25
 
 Branch `release/production-readiness`, worktree `/home/raphael/.t3/projects/vaaleo-release`. Supersedes `v0.1.0-beta.1` with Spring Boot `4.0.11` / Jackson 3 backend upgrade (**0 HIGH/CRITICAL Trivy CVEs**), production HTTPS reverse-proxy overlay (`infra/Caddyfile` + `infra/compose.prod.yaml`), Play App Signing script (`qa/sign_release.sh`), live Open-Meteo gateway verification, multi-device Android 14 side-by-side install, and physical Pixel 7 `v0.1.0-beta.1` → `v0.1.0-beta.2` upgrade + compact `320dp` / `1.3x` large-font / reduced-motion verification.
