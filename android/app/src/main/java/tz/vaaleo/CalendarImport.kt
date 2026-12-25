@@ -90,11 +90,12 @@ internal fun CalendarImport(select: (CalendarChoice) -> Unit) {
             hasPermission = it && allowed()
             if (hasPermission) read() else message = R.string.calendarDenied
         }
-    Text(s(R.string.calendarExplain))
+    var explain by remember { mutableStateOf(false) }
+    if(explain) Confirm(s(R.string.calendarExplain),s(R.string.allow),{explain=false},false){ask.launch(READ_CALENDAR)}
     if (pending == null)
         Action(s(R.string.calendarPick)) {
             hasPermission = allowed()
-            if (hasPermission) read() else ask.launch(READ_CALENDAR)
+            if (hasPermission) read() else explain=true
         }
     else LinearProgressIndicator()
     if (message != 0) Text(s(message))
