@@ -2,10 +2,11 @@
 
 - **Date**: 2026-12-25 (EAT)
 - **Branch**: `release/production-readiness` (worktree `/home/raphael/.t3/projects/vaaleo-release`)
-- **Integration PR**: https://github.com/raphaelJ189/vaaleo/pull/1 (open, awaiting owner review & merge)
-- **Private Pre-Release (`v0.1.0-beta.2`)**: https://github.com/raphaelJ189/vaaleo/releases/tag/v0.1.0-beta.2
-- **Direct Beta.2 APK Download**: https://github.com/raphaelJ189/vaaleo/releases/download/v0.1.0-beta.2/vaaleo-0.1.0-beta.2-offline.apk
-- **Previous Pre-Release (`v0.1.0-beta.1`)**: https://github.com/raphaelJ189/vaaleo/releases/tag/v0.1.0-beta.1
+- **Repository**: `https://github.com/denare/vaaleo` (**Private**, owner `denare`, contributor `raphaelJ189`)
+- **Main Branch CI (`2b16a7b`)**: **Passing (3/3 jobs)** — https://github.com/denare/vaaleo/actions/runs/51840049056 (includes API 29 & API 35 emulator instrumentation + Trivy `v0.36.0`)
+- **Private Pre-Release (`v0.1.0-beta.2`)**: https://github.com/denare/vaaleo/releases/tag/v0.1.0-beta.2
+- **Direct Beta.2 APK Download**: https://github.com/denare/vaaleo/releases/download/v0.1.0-beta.2/vaaleo-0.1.0-beta.2-offline.apk
+- **Deployment Runbook**: [docs/DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)
 
 ---
 
@@ -64,25 +65,22 @@
 
 ## 4. Backend Deployment & Repository Ownership Status
 
-- **Backend deployment status**: Packaged (`backend/target/gateway-0.1.jar`, Spring Boot `4.0.11`, `0` HIGH/CRITICAL CVEs) and production TLS Compose overlay (`infra/compose.yaml` + `infra/compose.prod.yaml` + `infra/Caddyfile`) validated. **Not deployed publicly** without owner hosting/provider authorization.
-- **Repository ownership status**: Still under `raphaelJ189/vaaleo` (**Private**). `denare` is an existing GitHub user with `write` collaborator access and `denare/vaaleo` does not exist (`404`), so GitHub native transfer is ready as soon as Raphael approves and initiates it. Full local Git bundle backup is verified.
-- **GitHub Actions status**: All runs on `raphaelJ189/vaaleo` (including GitHub's own dynamic Dependabot runs) still conclude with `startup_failure` in `0s–2s` despite `actions/permissions` being `enabled: true, allowed_actions: all`, confirming an account/billing-level Actions runner block on `raphaelJ189`.
+- **Backend deployment status**: Packaged (`backend/target/gateway-0.1.jar`, Spring Boot `4.0.11`, `0` HIGH/CRITICAL CVEs), Docker image locally built and verified with `--read-only --tmpfs /tmp --cap-drop ALL -m 512m` + named `/data` volume persistence + graceful shutdown, and production TLS overlay (`infra/compose.yaml` + `infra/compose.prod.yaml` + `infra/Caddyfile`) validated. Full low-cost VPS runbook documented in [docs/DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md). **Not deployed publicly** without owner hosting/provider authorization.
+- **Repository ownership status**: Transfer complete — now private under `denare/vaaleo` (owner `denare`, contributor `raphaelJ189`). All local worktree remotes updated and synced.
+- **GitHub Actions status**: **Fully operational and passing on `main`** ([run 51840049056](https://github.com/denare/vaaleo/actions/runs/51840049056) — `Backend, Android, QA & Security`, `Android Instrumentation (API 29)`, and `Android Instrumentation (API 35)` all green). Superseded Dependabot PRs #2, #3, #4, #5, #7 closed; remaining PRs #6, #8–#14 reviewed and deferred (note: #10 and #11 must be combined to keep `room-runtime` and `room-compiler` versions aligned).
 
 ---
 
 ## 5. Remaining Human-Only Requirements
 
-1. **Merge PR #1 & Transfer Repository to `denare/vaaleo`**:
-   - Review and merge https://github.com/raphaelJ189/vaaleo/pull/1 into `main`.
-   - In GitHub Settings → **Danger Zone → Transfer**, transfer `raphaelJ189/vaaleo` to `denare` (keep **Private**), have `denare` accept, then run `git remote set-url origin https://github.com/denare/vaaleo.git` in local worktrees.
-2. **Resolve GitHub Actions `startup_failure`**:
-   - Check GitHub Billing / Actions spending limits on `raphaelJ189` (or re-verify Actions after transferring to `denare/vaaleo`).
-3. **Production Play Store Signing (`tz.vaaleo`)**:
+1. **Provision VPS & Deploy HTTPS Gateway (when ready for online beta)**:
+   - Provision a small Linux VPS ($4–$6/mo, Ubuntu 24.04 + Docker) and point `VAALEO_DOMAIN` (e.g., `api.vaaleo.tz`) to it.
+   - Supply paid Gemini API key (or funded OpenAI key) and verify Open-Meteo commercial terms, populate `/opt/vaaleo/.env` (`chmod 600`), and follow [docs/DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) §§2–3.
+   - Build and sign the online-enabled beta APK with `./gradlew -PstudioQA -PapiUrl=https://<VAALEO_DOMAIN> :app:assembleBeta` + `./qa/sign_beta.sh` once `/health` and `/weather` are live.
+2. **Production Play Store Signing (`tz.vaaleo`)**:
    - Enroll `tz.vaaleo` in Play App Signing, supply the owner upload keystore, and sign `vaaleo-0.1.0-release-unsigned.aab` using `./qa/sign_release.sh`.
-4. **Online Services Authorization (when ready for online beta/production)**:
-   - Supply paid Gemini API key (or funded OpenAI key), verify Open-Meteo commercial terms, set `VAALEO_DOMAIN` + `.env`, deploy `docker compose -f infra/compose.yaml -f infra/compose.prod.yaml up -d`, and rebuild Android with `-PapiUrl=https://<VAALEO_DOMAIN>`.
-5. **Human Hardware, Accessibility, Legal & Pilot Sign-Off**:
-   - Supervised physical camera capture/cancel check, human-ear TalkBack audio walkthrough, physical Android 10 (API 29) hardware check, Tanzania PDPA 2022 legal review & Play Data Safety submission, and real-participant closed pilot (`docs/PILOT_GUIDE.md`).
+3. **Human Hardware, Accessibility, Legal & Pilot Sign-Off**:
+   - Supervised physical camera capture/cancel check, human-ear TalkBack audio walkthrough, physical Android 10 (API 29) hardware check (API 29 emulator instrumentation already passes in CI), Tanzania PDPA 2022 legal review & Play Data Safety submission, and real-participant closed pilot (`docs/PILOT_GUIDE.md`).
 
 ---
 

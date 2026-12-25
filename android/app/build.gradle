@@ -32,7 +32,6 @@ android {
    applicationIdSuffix ".studio"
    versionNameSuffix "-beta.2"
    matchingFallbacks = ['release']
-   buildConfigField 'String','API','""'
   }
  }
  buildFeatures { compose true; buildConfig true }
