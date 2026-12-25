@@ -161,11 +161,29 @@ class Providers {
  String activeProvider() { return enabled() ? ai.name() : "none"; }
 
  JsonNode send(HttpRequest.Builder request) throws Exception {
-  var result = client.send(request.timeout(Duration.ofSeconds(15)).build(), HttpResponse.BodyHandlers.ofInputStream());
+  return send(request, Duration.ofSeconds(15));
+ }
+
+ JsonNode send(HttpRequest.Builder request, Duration timeout) throws Exception {
+  long deadline = System.nanoTime() + timeout.toNanos();
+  var result = client.send(request.timeout(timeout).build(), HttpResponse.BodyHandlers.ofInputStream());
   try (var stream = result.body()) {
    if (result.statusCode() == 429) throw new Gateway.Denied(429);
    if (result.statusCode() != 200) throw new IOException();
-   return json.readTree(stream.readNBytes(32768));
+   // ofInputStream completes at headers. Bound a stalled or trickling body as well.
+   var watchdog = Thread.startVirtualThread(() -> {
+    try {
+     Thread.sleep(Duration.ofNanos(Math.max(0, deadline - System.nanoTime())));
+     stream.close();
+    } catch (InterruptedException | IOException ignored) { }
+   });
+   try {
+    byte[] body = stream.readNBytes(32769);
+    if (body.length > 32768 || System.nanoTime() >= deadline) throw new IOException();
+    return json.readTree(body);
+   } finally {
+    watchdog.interrupt();
+   }
   }
  }
 
