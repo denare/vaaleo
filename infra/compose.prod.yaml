@@ -1,0 +1,32 @@
+# Production HTTPS overlay. Run with:
+#   docker compose -f infra/compose.yaml -f infra/compose.prod.yaml up -d
+# Requires VAALEO_DOMAIN and authorized provider secrets in the host environment.
+services:
+  api:
+    restart: unless-stopped
+    environment:
+      TRUST_PROXY_HEADERS: "true"
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      VAALEO_DOMAIN: ${VAALEO_DOMAIN:?Set VAALEO_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 128m
+
+volumes:
+  caddy_data:
+  caddy_config:

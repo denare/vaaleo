@@ -26,14 +26,13 @@ import java.time.temporal.ChronoUnit
 @Composable fun Me(title:String,push:(String)->Unit,panel:(String)->Unit){
  Page{
  Header(title)
- Column{
+ Column(Modifier.background(palette.surface,corner).padding(horizontal=12.dp)){
  SettingsRow(s(prefsTitle),icon=Symbol.Filter){push("style")}
  SettingsRow(s(planning),icon=Symbol.Calendar){push("plans")}
  SettingsRow(s(historyLabel),icon=Symbol.Clock){push("history")}
  SettingsRow(s(remind),icon=Symbol.Bell){push("reminder")}
  }
- DividerLine()
- Column{
+ Column(Modifier.background(palette.surface,corner).padding(horizontal=12.dp)){
  SettingsRow(s(language),icon=Symbol.Globe){panel("language")}
  SettingsRow(s(theme),icon=Symbol.Moon){panel("appearance")}
  SettingsRow(s(privacyTitle),icon=Symbol.Privacy){push("privacy")}
@@ -110,7 +109,7 @@ import java.time.temporal.ChronoUnit
                             }
                             data.put(name, rows)
                         }
-                        data.put("settings", org.json.JSONObject(prefs.all - "installation"))
+                        data.put("settings", org.json.JSONObject(prefs.exportSettings()))
                         checkNotNull(a.contentResolver.openOutputStream(uri)).bufferedWriter().use {
                             it.write(data.toString())
                         }
@@ -186,7 +185,7 @@ import java.time.temporal.ChronoUnit
  var invalid by rememberSaveable{mutableStateOf(false)}
  val owner=LocalContext.current
  val locale=LocalStrings.current.resources.configuration.locales[0]
- val activity=android.view.ContextThemeWrapper(owner,if(palette.background==darkInk)android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert).apply{applyOverrideConfiguration(android.content.res.Configuration().apply{setLocale(locale)})}
+ val activity=android.view.ContextThemeWrapper(owner,if(palette.background.luminance()<.5f)android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert).apply{applyOverrideConfiguration(android.content.res.Configuration().apply{setLocale(locale)})}
     fun pickDate(initial: LocalDate, result: (LocalDate) -> Unit) {
         android.app
             .DatePickerDialog(

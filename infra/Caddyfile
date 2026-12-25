@@ -1,0 +1,27 @@
+# Production HTTPS reverse proxy for VaaLeo Gateway.
+# Requires VAALEO_DOMAIN to be set (e.g., api.vaaleo.tz).
+# Terminates TLS automatically via ACME, caps request bodies at 1.6 MB,
+# and omits request bodies and Authorization headers from access logs.
+{$VAALEO_DOMAIN} {
+  encode zstd gzip
+
+  request_body {
+    max_size 1600KB
+  }
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "no-referrer"
+    -Server
+  }
+
+  reverse_proxy api:8080 {
+    header_up X-Forwarded-For {remote_host}
+    header_up X-Forwarded-Proto {scheme}
+    health_uri /health
+    health_interval 30s
+    health_timeout 4s
+  }
+}

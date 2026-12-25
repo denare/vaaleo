@@ -2,7 +2,7 @@ package tz.vaaleo;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -347,5 +347,54 @@ class GatewayTest {
    callReq.addHeader("X-Installation", session.installation());
    assertDoesNotThrow(() -> gw.consume(callReq));
   }
+ }
+
+ @Test void corruptQuotaCannotResetBudget(@TempDir Path dir) throws Exception {
+  var file = dir.resolve("quota.json");
+  for (String bad : new String[]{"{", "null", "{}"}) {
+   java.nio.file.Files.writeString(file, bad);
+   assertThrows(IllegalStateException.class, () -> new QuotaStore(json, file));
+  }
+  var store = new QuotaStore(json, dir.resolve("missing/quota.json"));
+  java.nio.file.Files.createFile(dir.resolve("missing"));
+  assertEquals(503, assertThrows(Gateway.Denied.class, () -> store.reserve(10)).status);
+ }
+
+ @Test void concurrentReservationsStayWithinDurableCap(@TempDir Path dir) {
+  var file = dir.resolve("budget");
+  var store = new QuotaStore(json, file);
+  long successes = java.util.stream.IntStream.range(0, 40).parallel().filter(i -> {
+   try { store.reserve(7); return true; }
+   catch (Gateway.Denied e) { assertEquals(429, e.status); return false; }
+  }).count();
+  assertEquals(7, successes);
+  assertEquals(7, new QuotaStore(json, file).spent());
+ }
+
+ @Test void stalledBodyAndExcessiveResponseAreRejected() throws Exception {
+  var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+  var release = new java.util.concurrent.CountDownLatch(1);
+  server.createContext("/slow", ex -> {
+   try (ex) {
+    ex.sendResponseHeaders(200, 10);
+    ex.getResponseBody().flush();
+    try { release.await(5, java.util.concurrent.TimeUnit.SECONDS); }
+    catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+   }
+  });
+  server.createContext("/large", ex -> {
+   try (ex) {
+    byte[] body = ("{}" + " ".repeat(32768)).getBytes(StandardCharsets.UTF_8);
+    ex.sendResponseHeaders(200, body.length);
+    ex.getResponseBody().write(body);
+   }
+  });
+  server.start();
+  try {
+   String base = "http://127.0.0.1:" + server.getAddress().getPort();
+   assertThrows(java.io.IOException.class, () -> fake.send(HttpRequest.newBuilder(java.net.URI.create(base+"/large")), java.time.Duration.ofSeconds(3)));
+   assertTimeout(java.time.Duration.ofSeconds(3), () ->
+    assertThrows(java.io.IOException.class, () -> fake.send(HttpRequest.newBuilder(java.net.URI.create(base+"/slow")), java.time.Duration.ofMillis(400))));
+  } finally { release.countDown(); server.stop(0); }
  }
 }

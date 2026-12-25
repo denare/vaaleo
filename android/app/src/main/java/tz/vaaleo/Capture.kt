@@ -41,18 +41,7 @@ import androidx.compose.ui.semantics.*
  Header(s(shopping))
  val color=palette.primary
  Box(Modifier.fillMaxWidth().aspectRatio(1.16f).clip(RoundedCornerShape(20.dp)).background(palette.surfaceVariant).clickable(role=Role.Button,onClickLabel=s(take)){start("camera")},contentAlignment=Alignment.Center){
- Canvas(Modifier.fillMaxSize().padding(32.dp)){
- val line=3.dp.toPx()
- val span=32.dp.toPx()
- repeat(4){i->
- val x=if(i%2==0)0f else size.width
- val y=if(i/2==0)0f else size.height
- val xdir=if(x==0f)1 else -1
- val ydir=if(y==0f)1 else -1
- val path=Path().apply{moveTo(x+xdir*span,y);lineTo(x+xdir*span/3,y);quadraticTo(x,y,x,y+ydir*span/3);lineTo(x,y+ydir*span)}
- drawPath(path,color,style=Stroke(line,cap=StrokeCap.Round))
- }
- }
+ AlignmentGuide(color)
  Glyph(Symbol.Camera,64,color)
  }
  Text(s(shopIntro),style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(vertical=8.dp))
@@ -63,8 +52,8 @@ import androidx.compose.ui.semantics.*
  }
 }
 
-@Composable fun ColumnScope.Editor(a:MainActivity,vm:Model,old:Piece?,shop:Boolean,source:String,items:List<Piece>,rules:ContextRules,backAction:()->Unit,done:()->Unit){
- var p by rememberSaveable{mutableStateOf(old?:Piece())}
+@Composable fun ColumnScope.Editor(a:MainActivity,vm:Model,old:Piece?,shop:Boolean,source:String,items:List<Piece>,rules:ContextRules,requestedKind:Int,backAction:()->Unit,done:()->Unit){
+ var p by rememberSaveable{mutableStateOf(old?:Piece(kind=requestedKind.coerceAtLeast(0)))}
  var started by rememberSaveable{mutableStateOf(false)}
  var sourceOpen by rememberSaveable{mutableStateOf(false)}
  var moreOpen by rememberSaveable{mutableStateOf(false)}
@@ -103,7 +92,7 @@ import androidx.compose.ui.semantics.*
  if(p.photo==file&&pref.getBoolean("online",false)){
  if(tag.kind in 0..5){
  p=p.copy(
- kind=tag.kind,
+ kind=if(requestedKind>=0||old!=null)p.kind else tag.kind,
  name=p.name.ifBlank{tag.name},
  subcategory=p.subcategory.ifBlank{tag.subcategory},
  color=p.color.ifBlank{tag.color},
@@ -153,7 +142,11 @@ import androidx.compose.ui.semantics.*
  sourceOpen=false
  runCatching{
  when(which){
- "camera"->camera.launch(FileProvider.getUriForFile(a,"tz.vaaleo.files",a.camera()))
+ "camera"->{
+ val input=a.camera()
+ check(!input.exists() || input.delete())
+ camera.launch(FileProvider.getUriForFile(a,a.packageName+".files",input))
+ }
  "gallery"->picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
  else->{remove();p=p.copy(photo="");notice=0}
  }
@@ -189,8 +182,9 @@ import androidx.compose.ui.semantics.*
  Column(Modifier.weight(1f).verticalScroll(scroll).padding(bottom=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
  if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
  else if(p.photo.isNotEmpty()){
- Box{
- Photo(p,Modifier.fillMaxWidth().aspectRatio(1.32f),large=true)
+ Box(Modifier.fillMaxWidth().aspectRatio(1.08f)){
+ Photo(p,Modifier.fillMaxWidth().aspectRatio(1.08f),large=true)
+ AlignmentGuide(palette.primary)
  if(tagging==null)Surface(Modifier.align(Alignment.BottomEnd).padding(10.dp),shape=corner,color=palette.surface){
  TextButton({sourceOpen=true}){Glyph(Symbol.Camera,20);Spacer(Modifier.width(8.dp));Text(s(changePhoto))}
  }
@@ -263,14 +257,19 @@ import androidx.compose.ui.semantics.*
  ShopVerdict.GOOD_ADDITION->useful
  }
  val positive=result.verdict==ShopVerdict.GOOD_ADDITION
- Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+ Row(Modifier.fillMaxWidth().background(if(positive)palette.tertiary.copy(alpha=.08f) else palette.surface,corner).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
  if(positive)Glyph(Symbol.Tick,24,palette.tertiary)
  Text(s(verdict),color=if(positive)palette.tertiary else palette.onSurface,style=MaterialTheme.typography.titleLarge)
  }
  if(similar!=null)Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){Photo(similar,Modifier.size(68.dp));Text(similar.name)}
  if(matches.isNotEmpty()){
- val examples=matches.asSequence().flatMap{it.pieces.asSequence()}.filter{it.id!=p.id}.distinctBy{it.id}.take(3).toList()
- Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){examples.forEach{Photo(it,Modifier.weight(1f).height(94.dp))}}
+ Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+ matches.take(3).forEach{match->
+ Column(Modifier.width(112.dp).clip(corner).background(palette.surface).clickable{outfits=true}.padding(4.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+ match.pieces.filter{it.id!=p.id}.forEach{Photo(it,Modifier.fillMaxWidth().height(64.dp))}
+ }
+ }
+ }
  SettingsRow(s(combos),s(countLabel)+" · "+matches.size){outfits=true}
  if(result.fillsGap)Hint(s(fills))
  }else if(items.isNotEmpty()&&scope.allows(p))Gaps(available+p,scope)
@@ -280,5 +279,20 @@ import androidx.compose.ui.semantics.*
  SettingsRow(s(event),words(events)[occasion]+" · "+words(levels)[code],arrow=Symbol.Down){context=true}
  if(rules.covered)Hint(s(coverageRequired))
  SettingsRow(s(edit),click=editAction)
+ }
+}
+
+@Composable private fun AlignmentGuide(color:Color){
+ Canvas(Modifier.fillMaxSize().padding(18.dp)){
+ val line=3.dp.toPx()
+ val span=18.dp.toPx()
+ repeat(4){i->
+ val x=if(i%2==0)0f else size.width
+ val y=if(i/2==0)0f else size.height
+ val xdir=if(x==0f)1 else -1
+ val ydir=if(y==0f)1 else -1
+ val path=Path().apply{moveTo(x+xdir*span,y);lineTo(x+xdir*span/3,y);quadraticTo(x,y,x,y+ydir*span/3);lineTo(x,y+ydir*span)}
+ drawPath(path,color,style=Stroke(line,cap=StrokeCap.Round))
+ }
  }
 }

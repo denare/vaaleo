@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.semantics.*
 import androidx.core.content.edit
 import java.time.*
 import kotlinx.coroutines.*
@@ -87,28 +88,38 @@ fun rank(
 @Stable class LookSession{
  var pins by mutableStateOf(listOf<String>())
  var selection by mutableStateOf(listOf<String>())
+ var onePiece by mutableStateOf<Boolean?>(null)
  var picked by mutableStateOf("")
  fun valid(items:List<Piece>,rules:ContextRules)=pins.filter{id->items.any{it.id==id && rules.allows(it)}}.toSet()
- fun reset(){pins=emptyList();selection=emptyList()}
+ fun reset(){onePiece=null;pins=emptyList();selection=emptyList()}
 }
 @Composable fun rememberLookSession()=rememberSaveable(saver=listSaver<LookSession,Any>(
- save={listOf(ArrayList(it.pins),ArrayList(it.selection),it.picked)},
- restore={list->LookSession().apply{pins=(list[0] as List<*>).filterIsInstance<String>();selection=(list[1] as List<*>).filterIsInstance<String>();picked=list[2] as String}}
+ save={listOf(ArrayList(it.pins),ArrayList(it.selection),it.picked,it.onePiece?.toString().orEmpty())},
+ restore={list->LookSession().apply{pins=(list[0] as List<*>).filterIsInstance<String>();selection=(list[1] as List<*>).filterIsInstance<String>();picked=list[2] as String;onePiece=(list[3] as String).toBooleanStrictOrNull()}}
 )){LookSession()}
 
-@Composable fun Today(vm:Model,items:List<Piece>,logs:List<Record>,plans:List<Plan>,rules:ContextRules,session:LookSession,look:Look?,looks:List<Look>?,city:String,weather:Weather?,now:Long,chooseCity:()->Unit,context:()->Unit,addItem:()->Unit,push:(String)->Unit,notify:(Int, (()->Unit)?)->Unit,closet:()->Unit){
+@Composable internal fun Today(vm:Model,items:List<Piece>,logs:List<Record>,plans:List<Plan>,rules:ContextRules,session:LookSession,studio:Studio?,city:String,weather:Weather?,now:Long,chooseCity:()->Unit,context:()->Unit,addItem:(Int)->Unit,push:(String)->Unit,notify:(Int, (()->Unit)?)->Unit,closet:()->Unit){
+ val look=studio?.look
  val time=Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
  var panel by rememberSaveable{mutableStateOf("")}
  val dismiss={panel=""}
  var reason by rememberSaveable{mutableStateOf("")}
  val valid=session.valid(items,rules)
+ LaunchedEffect(studio){
+ if(studio!=null && items.isNotEmpty()){
+ session.selection=studio.ids
+ session.onePiece=studio.single
+ }
+ }
  LaunchedEffect(valid){
  if(valid.size!=session.pins.size && items.isNotEmpty()){session.pins=valid.toList();notify(unlocked,null)}
  }
- Page{
- Row(Modifier.fillMaxWidth().heightIn(min=52.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=20.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+ Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
  Brand()
+ Spacer(Modifier.weight(1f))
  if(items.isNotEmpty()) TextButton({push("ask")}){Glyph(Symbol.Chat,19);Spacer(Modifier.width(6.dp));Text(s(local),style=MaterialTheme.typography.bodyMedium,fontWeight=bold)}
+ if(look!=null)IconTap(Symbol.More,s(extras)){panel="options"}
  }
  Column{
  Title(words(greet)[when(time.hour){in 5..11->0;in 12..17->1;else->2}])
@@ -123,30 +134,18 @@ fun rank(
  when{
  items.isEmpty()->{
  ClosetArt(Modifier.padding(horizontal=16.dp,vertical=12.dp))
- Title(s(starter),true);Hint(s(intro));Action(s(add),true,Symbol.Plus,click=addItem)
+ Title(s(starter),true);Hint(s(intro));Action(s(add),true,Symbol.Plus){addItem(-1)}
  }
- looks==null->LinearProgressIndicator(Modifier.fillMaxWidth())
- look==null->{
- ClosetArt(Modifier.padding(horizontal=36.dp))
- if(valid.isNotEmpty())Action(s(clearLocks),true){session.reset()}else{
- Gaps(items,rules)
- Action(s(add),true,Symbol.Plus,click=addItem)
- }
- Action(s(wardrobe),click=closet)
- }
+ studio==null->LinearProgressIndicator(Modifier.fillMaxWidth())
  else->{
- Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
- Title(s(outfit),true);IconTap(Symbol.More,s(extras)){panel="options"}
- }
- Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
- OutfitComposition(look,valid){session.picked=it.id;session.selection=look.ids;push("swap")}
- }
- val sw=LocalContext.current.prefs().getString("lang","en")=="sw"
+ OutfitStudio(studio,session,addItem,{if(look==null)push("detail/"+it.id) else {session.picked=it.id;session.selection=studio.ids;push("swap")}},{notify(studioLocked,null)})
+ if(look==null){
+ Hint(s(studioEmpty))
+ if(valid.isNotEmpty())Action(s(clearLocks)){session.reset()}
+ Action(s(wardrobe),click=closet)
+ }else{
+  val sw=LocalContext.current.prefs().getString("lang","en")=="sw"
  val explanation=remember(look,rules,sw){Engine.explain(look,rules,sw)}
- Text(explanation.headline,style=MaterialTheme.typography.titleMedium)
- if(explanation.uncertain.isNotEmpty()){
-  Hint(explanation.uncertain.take(2).joinToString(" · "))
- }
  val day=time.toLocalDate().toString()
  val ids=look.ids.sorted().joinToString(",")
  fun record(isWear:Boolean){
@@ -157,14 +156,22 @@ fun rank(
  }
  }
  Column{
- if(logs.none{it.key==day+ids}) Action(s(wear),true){record(true)}
+ if(logs.none{it.key==day+ids}) Action(s(wear),true,Symbol.Hanger){record(true)}
  else Action(s(logged),icon=Symbol.Tick){push("history")}
- if(looks.size>1)Action(s(another),icon=Symbol.Shuffle){
- session.selection=looks[(looks.indexOf(look)+1)%looks.size].ids
+ Spacer(Modifier.height(6.dp))
+ FilledTonalButton({
+ val next=studio.another()
+ if(next==null)notify(noSwap,null) else session.selection=next
+ },Modifier.fillMaxWidth().heightIn(min=48.dp),shape=corner,elevation=ButtonDefaults.filledTonalButtonElevation(defaultElevation=1.dp,pressedElevation=0.dp)){
+ Glyph(Symbol.Shuffle,20);Spacer(Modifier.width(8.dp));Text(s(another))
  }
+ }
+  Text(explanation.headline,style=MaterialTheme.typography.titleMedium)
+ if(explanation.uncertain.isNotEmpty()){
+  Hint(explanation.uncertain.take(2).joinToString(" · "))
  }
  when(panel){
- "options"->Sheet(s(extras),dismiss){
+ "options"->Sheet(s(outfit),dismiss){
  SettingsRow(s(replace),icon=Symbol.Shirt){dismiss();session.picked=look.ids.first();session.selection=look.ids;push("swap")}
  val extras=items.filter{it.kind>=4 && rules.allows(it)}
  if(extras.isNotEmpty())SettingsRow(s(optionalPieces),icon=Symbol.Plus){panel="extras"}
@@ -173,15 +180,17 @@ fun rank(
  }
  "extras"->Sheet(s(optionalPieces),dismiss){
  items.filter{it.kind>=4&&rules.allows(it)}.forEach{extra->
- SettingsRow(extra.name,selected=extra.id in valid,arrow=if(extra.id in valid)Symbol.Tick else null){
+ SettingsRow(extra.name,selected=extra.id in look.ids,arrow=if(extra.id in look.ids)Symbol.Tick else null){
  val same=items.filter{it.kind==extra.kind}.map{it.id}.toSet()
- session.pins=(valid-same+extra.id).toList()
- session.selection=(look.ids-same+extra.id).sortedBy{id->items.first{it.id==id}.kind}
+ val remove=extra.id in look.ids
+ session.pins=if(remove)(valid-same).toList() else (valid-same+extra.id).toList()
+ session.selection=(if(remove)look.ids-same else look.ids-same+extra.id).sortedBy{id->items.first{it.id==id}.kind}
  dismiss()
  }
  }
  }
  "reject"->Sheet(s(reject),dismiss){Field(rejection,reason){reason=it};Action(s(reject),true){record(false);dismiss()}}
+ }
  }
  }
  }
@@ -194,9 +203,7 @@ fun rank(
 @Composable fun ColumnScope.Swap(session:LookSession,look:Look?,items:List<Piece>,rules:ContextRules,logs:List<Record>,backAction:()->Unit){
  Header(s(replace),backAction)
  val p=look?.pieces?.find{it.id==session.picked}?:return
- val fixed=(look.ids-p.id).toSet()
- val options=rank(items,rules,logs,fixed)?:return
- val alternatives=options.mapNotNull{candidate->candidate.pieces.find{it.kind==p.kind&&it.id!=p.id}}.distinctBy{it.id}
+ val alternatives=items.filter{it.kind==p.kind && it.id!=p.id && rules.allows(it)}
  val pinned=p.id in session.pins
  var chosen by rememberSaveable(p.id){mutableStateOf("")}
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -216,7 +223,7 @@ fun rank(
  LazyVerticalGrid(GridCells.Fixed(2),Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
  items(alternatives,key={it.id}){piece->GarmentTile(piece,piece.id==chosen){chosen=piece.id}}
  }
- val selected=options.firstOrNull{chosen in it.ids}
+ val selected=alternatives.find{it.id==chosen}?.let{replacement(look,it,rules,logs)}
  Action(s(useItem),true,enabled=selected!=null){selected?.let{session.selection=it.ids;backAction()}}
  }
  }
@@ -239,6 +246,12 @@ fun rank(
             else -> -1
         }
 
+// Save only stable IDs and proposed context, never the wardrobe or image data.
+private data class Preview(
+ val ids:List<String>,val occasion:Int?,val dress:Int?,val anchor:String?,
+ val shopping:Boolean,val apply:Boolean
+):java.io.Serializable
+
 @Composable fun ColumnScope.Assistant(session:LookSession,look:Look?,items:List<Piece>,rules:ContextRules,logs:List<Record>,weatherSummary:String,onContext:(Int,Int)->Unit,backAction:()->Unit){
  val prefs=LocalContext.current.prefs()
  val coroutine=rememberCoroutineScope()
@@ -248,37 +261,33 @@ fun rank(
  var sent by rememberSaveable{mutableStateOf("")}
  var replyText by rememberSaveable{mutableStateOf("")}
  var matchedIds by rememberSaveable{mutableStateOf(listOf<String>())}
- var previewLook by remember{mutableStateOf<Look?>(null)}
+ var preview by rememberSaveable{mutableStateOf<Preview?>(null)}
  var pending by remember{mutableStateOf(false)}
+ var requestJob by remember{mutableStateOf<Job?>(null)}
+ var offlineFallback by rememberSaveable{mutableStateOf(false)}
  val prompts=words(R.string.prompts)
+ val wordsForWedding=words(events)[3]
+ val gapsPrompt=s(insights)
  fun sendQuery(text:String){
  if(pending||text.isBlank())return
  focus.clearFocus()
- sent=text.trim();query="";replyText="";matchedIds=emptyList();previewLook=null;pending=true
- coroutine.launch{
+ sent=text.trim();query="";replyText="";matchedIds=emptyList();preview=null;pending=true
+ offlineFallback=false
+ requestJob=coroutine.launch{
  try{
- val remote=if(BuildConfig.API.isNotEmpty()&&prefs.getBoolean("online",false)){
+ val useCloud=BuildConfig.API.isNotEmpty()&&prefs.getBoolean("online",false)
+ val remote=if(useCloud){
  runCatching{askAssistantRemote(sent,if(swahili)"sw" else "en",items,rules.occasion,weatherSummary,prefs)}.getOrNull()
  }else null
  ensureActive()
+ offlineFallback=useCloud && remote==null
  val plan=if(remote!=null&&remote.tool!="none")remote else AssistantEngine.detectLocalPlan(sent,items)
  val outcome=withContext(Dispatchers.Default){
  AssistantEngine.execute(plan,look,items,rules,logs,session.pins.toSet(),swahili)
  }
  ensureActive()
- if(outcome.updatedOccasion!=null||outcome.updatedDress!=null){
- onContext(outcome.updatedOccasion?:rules.occasion,outcome.updatedDress?:rules.code)
- }
- val ownedIds=items.map{it.id}.toSet()
- outcome.look?.let{chosen->
- previewLook=chosen
- if(outcome.applyToToday&&chosen.ids.all{it in ownedIds}){
- val keptPins=session.pins.filter{it in chosen.ids}.toMutableSet()
- outcome.anchorPin?.takeIf{it in chosen.ids}?.let{keptPins.add(it)}
- session.pins=keptPins.toList()
- session.selection=chosen.ids
- }
- }
+ preview=outcome.look?.let{Preview(it.ids,outcome.updatedOccasion,outcome.updatedDress,
+ outcome.anchorPin,!outcome.applyToToday,outcome.applyToToday && outcome.toolUsed!="explain_outfit")}
  matchedIds=outcome.matchedPieces.map{it.id}
  replyText=outcome.message
  }finally{pending=false}
@@ -286,25 +295,46 @@ fun rank(
  }
  Header(s(local),backAction)
  val scroll=rememberScrollState()
- LaunchedEffect(replyText,pending){scroll.animateScrollTo(scroll.maxValue)}
+ LaunchedEffect(sent,replyText){scroll.scrollTo(0)}
  Column(Modifier.weight(1f).verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(12.dp)){
  if(sent.isNotBlank())Text(sent,Modifier.align(Alignment.End).background(palette.primaryContainer,corner).padding(14.dp))
- if(pending)LinearProgressIndicator(Modifier.fillMaxWidth())
- else if(replyText.isNotBlank())Text(replyText)
+ if(pending){
+ LinearProgressIndicator(Modifier.fillMaxWidth())
+ TextButton({requestJob?.cancel()}){Text(s(cancelLabel))}
+ }else if(replyText.isNotBlank()){
+ if(offlineFallback)Hint(s(assistantFallback))
+ Text(replyText,Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+ }
  else if(sent.isNotBlank())Action(s(retry)){sendQuery(sent)}
  if(matchedIds.isNotEmpty()){
  val found=items.filter{it.id in matchedIds}
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){found.take(3).forEach{Photo(it,Modifier.weight(1f).height(96.dp))}}
  }
- val shownLook=previewLook?:look
- if(shownLook!=null){
- OutfitComposition(shownLook)
+ val result=preview
+ val shown=result?.ids?.mapNotNull{id->items.find{it.id==id && it.status==0}}?:look?.pieces.orEmpty()
+ if(result?.shopping==true)Hint(s(studioPreview))
+ if(shown.isNotEmpty()){
+ Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+ shown.forEach{Photo(it,Modifier.weight(1f).height(118.dp))}
+ }
+ if(result?.apply==true){
+ val target=rules.copy(occasion=result.occasion?:rules.occasion,code=result.dress?:rules.code)
+ val valid=remember(shown,target,result,session.pins){
+ result.ids.containsAll(session.pins) && Engine.suggest(shown,target,locked=result.ids.toSet()).isNotEmpty()
+ }
+ if(valid)Action(s(studioApply),true){
+ onContext(target.occasion,target.code)
+ session.pins=(session.pins+listOfNotNull(result.anchor?.takeIf{it in result.ids})).distinct()
+ session.selection=result.ids
+ backAction()
+ }else Hint(s(noSwap))
+ }
  if(replyText.isBlank())Text(s(askIntro),style=MaterialTheme.typography.titleMedium)
- if(look!=null){
+ }
  Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)){
- look.pieces.reversed().filter{it.id !in session.pins}.forEach{p->Pill(prompts[p.kind]){sendQuery(prompts[p.kind])}}
- }
- }
+ Pill(words(events)[3]){sendQuery(wordsForWedding)}
+ Pill(gapsPrompt){sendQuery(gapsPrompt)}
+ look?.pieces.orEmpty().reversed().filter{it.id !in session.pins}.forEach{p->Pill(prompts[p.kind]){sendQuery(prompts[p.kind])}}
  }
  }
  Row(Modifier.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){

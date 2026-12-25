@@ -1,6 +1,6 @@
 package tz.vaaleo;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -223,19 +223,18 @@ class QuotaStore {
  }
 
  private void load() {
-  if (statePath == null || !Files.exists(statePath)) return;
+  if (statePath == null || Files.notExists(statePath)) return;
   try {
-   PersistedState loaded = json.readValue(statePath.toFile(), PersistedState.class);
-   if (loaded != null) {
-    if (loaded.installs == null) loaded.installs = new HashMap<>();
-    if (loaded.ipUsage == null) loaded.ipUsage = new HashMap<>();
-    if (loaded.ipUnauthUsage == null) loaded.ipUnauthUsage = new HashMap<>();
-    if (loaded.ipEnrollUsage == null) loaded.ipEnrollUsage = new HashMap<>();
-    this.state = loaded;
-    rollWindow(Instant.now());
+   var tree = json.readTree(statePath.toFile());
+   for (String field : List.of("hourWindow", "spent", "installs", "ipUsage", "ipUnauthUsage", "ipEnrollUsage")) {
+    if (!tree.hasNonNull(field)) throw new IOException("Incomplete quota state");
    }
+   var loaded = json.treeToValue(tree, PersistedState.class);
+   if (loaded.spent < 0) throw new IOException("Invalid quota state");
+   this.state = loaded;
+   rollWindow(Instant.now());
   } catch (Exception e) {
-   LoggerFactory.getLogger(QuotaStore.class).warn("quota_state_load_failed");
+   throw new IllegalStateException("Cannot load quota state");
   }
  }
 
@@ -251,8 +250,9 @@ class QuotaStore {
    } catch (AtomicMoveNotSupportedException e) {
     Files.move(tmp, statePath, StandardCopyOption.REPLACE_EXISTING);
    }
-  } catch (IOException e) {
+  } catch (Exception e) {
    LoggerFactory.getLogger(QuotaStore.class).warn("quota_state_persist_failed");
+   throw new Gateway.Denied(503);
   }
  }
 }

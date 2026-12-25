@@ -38,8 +38,6 @@
     <string name="undo">Undo</string>
     <string name="noSwap">No suitable swap. Try a different item.</string>
     <string name="wardrobe">Open wardrobe</string>
-    <string name="why">Matches the occasion|Balanced patterns|Balanced colours|Includes your favourite colour|Suits the weather|A fresh combination</string>
-    <string name="basic">Ready to wear</string>
     <string name="unlock">Release item</string>
     <string name="pin">Keep this item</string>
     <string name="replace">Change item</string>
@@ -127,7 +125,8 @@
     <string name="failedOnline">Couldn’t recognize this item. Choose the type below.</string>
     <string name="autoPhoto">Recognize new photos</string>
     <string name="autoNotice">Each new clothing photo will be sent online automatically to suggest a type. Use only photos of clothing. You can turn this off in Privacy.</string>
-    <string name="onlineNotice">Only your selected city, questions you send, and basic garment names/tags (no photos) go online to the configured AI and weather services. Photo recognition needs separate permission. Avoid personal details. You can turn this off at any time.</string>
+    <string name="onlineNotice">Weather checks send your city. When you ask for advice, we send your question, outfit context and up to 80 available garments’ IDs, names and basic details to the AI service. Photos need separate permission. Avoid personal details. You can turn this off anytime.</string>
+    <string name="assistantFallback">Online help is unavailable. This answer uses your device.</string>
     <string name="allow">Allow</string>
     <string name="stale">Last updated</string>
     <string name="useItem">Use this</string>
@@ -178,4 +177,13 @@
     <string name="resetLearned">Reset learned preferences</string>
     <string name="noLearned">Preferences learn gently from outfits you wear or skip.</string>
     <string name="customCity">Other Tanzanian town</string>
+    <string name="studioMode">Top + bottom</string>
+    <string name="studioLocked">Release the pinned item first.</string>
+    <string name="studioEmpty">No available match. Check filters or add clothing.</string>
+    <string name="studioPrevious">Previous</string>
+    <string name="studioNext">Next</string>
+    <string name="studioPosition">%1$d of %2$d</string>
+    <string name="studioApply">Apply outfit</string>
+    <string name="studioAdd">Add top|Add bottom|Add one-piece|Add shoes</string>
+    <string name="studioPreview">Shopping preview · Matching items you own</string>
 </resources>

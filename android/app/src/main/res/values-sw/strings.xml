@@ -38,8 +38,6 @@
     <string name="undo">Tengua</string>
     <string name="noSwap">Hakuna mbadala unaofaa. Jaribu vazi lingine.</string>
     <string name="wardrobe">Fungua nguo zangu</string>
-    <string name="why">Inafaa kwa shughuli hii|Michoro inalingana|Rangi zinazolingana|Ina rangi uipendayo|Inafaa kwa hali ya hewa|Mchanganyiko mpya</string>
-    <string name="basic">Tayari kuvaa</string>
     <string name="unlock">Acha kubakiza</string>
     <string name="pin">Bakiza vazi hili</string>
     <string name="replace">Badili vazi</string>
@@ -127,7 +125,8 @@
     <string name="failedOnline">Hatujatambua vazi hili. Chagua aina hapa chini.</string>
     <string name="autoPhoto">Tambua nguo kwenye picha mpya</string>
     <string name="autoNotice">Kila picha mpya ya nguo itatumwa mtandaoni ili kupendekeza aina ya vazi. Tumia picha za nguo pekee. Unaweza kuzima huduma hii kwenye Faragha.</string>
-    <string name="onlineNotice">Jiji ulilochagua, maswali unayotuma, na majina/lebo za msingi za nguo (bila picha) pekee ndivyo vinavyotumwa mtandaoni kwa huduma za AI na hali ya hewa. Picha zinahitaji ruhusa tofauti. Epuka taarifa binafsi. Unaweza kuzima wakati wowote.</string>
+    <string name="onlineNotice">Taarifa za hali ya hewa zinahitaji jina la jiji lako. Ukiomba ushauri, tunatuma swali lako, maelezo ya tukio na vitambulisho, majina na sifa za hadi nguo 80 zinazopatikana kwa huduma ya AI. Picha zinahitaji ruhusa tofauti. Epuka taarifa binafsi. Unaweza kuzima huduma hii wakati wowote.</string>
+    <string name="assistantFallback">Huduma ya mtandaoni haipatikani. Jibu hili limetolewa na simu yako.</string>
     <string name="allow">Ruhusu</string>
     <string name="stale">Mara ya mwisho</string>
     <string name="useItem">Tumia hili</string>
@@ -178,4 +177,13 @@
     <string name="resetLearned">Futa mapendeleo yaliyojifunzwa</string>
     <string name="noLearned">Mapendeleo hujifunza polepole kutokana na seti unazovaa au kuruka.</string>
     <string name="customCity">Mji mwingine wa Tanzania</string>
+    <string name="studioMode">Vazi la juu na la chini</string>
+    <string name="studioLocked">Ondoa kufuli la vazi kwanza.</string>
+    <string name="studioEmpty">Hakuna vazi linalofaa. Angalia vichujio au ongeza vazi.</string>
+    <string name="studioPrevious">Iliyotangulia</string>
+    <string name="studioNext">Inayofuata</string>
+    <string name="studioPosition">%1$d kati ya %2$d</string>
+    <string name="studioApply">Tumia seti hii</string>
+    <string name="studioAdd">Ongeza vazi la juu|Ongeza vazi la chini|Ongeza vazi kamili|Ongeza viatu</string>
+    <string name="studioPreview">Kabla ya kununua · Nguo zako zinazolingana</string>
 </resources>

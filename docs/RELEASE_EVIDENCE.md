@@ -1,3 +1,81 @@
+# Final Production Completion & Beta.2 Verification (`v0.1.0-beta.2`) · 2026-12-25
+
+Branch `release/production-readiness`, worktree `/home/raphael/.t3/projects/vaaleo-release`. Supersedes `v0.1.0-beta.1` with Spring Boot `4.0.11` / Jackson 3 backend upgrade (**0 HIGH/CRITICAL Trivy CVEs**), production HTTPS reverse-proxy overlay (`infra/Caddyfile` + `infra/compose.prod.yaml`), Play App Signing script (`qa/sign_release.sh`), live Open-Meteo gateway verification, multi-device Android 14 side-by-side install, and physical Pixel 7 `v0.1.0-beta.1` → `v0.1.0-beta.2` upgrade + compact `320dp` / `1.3x` large-font / reduced-motion verification.
+
+| Check | Result | Notes / Evidence |
+|---|---|---|
+| Backend Spring Boot `4.0.11` + Jackson 3 (`(cd backend && ./mvnw -B clean verify)`) | **21/21 passed** (exit 0) | Migrated `Gateway.java`, `Providers.java`, `QuotaStore.java`, `GatewayTest.java` to `tools.jackson.databind.*`. |
+| Packaged gateway loopback smoke (`python3 qa/gateway_smoke.py`) | **Passed** (exit 0) | `/health`, disabled providers (`503`), redacted `trace`+`error`, persistent quota across restart, graceful shutdown. |
+| Live Open-Meteo & fail-closed AI probe (loopback `WEATHER_ENABLED=true`) | **Passed** (exit 0) | Real Dar es Salaam forecast returned (`27.2°C`, `86%` humidity, `98%` rain prob); `/session` returned `503` without AI keys. |
+| Trivy FS scan (`vuln,secret,misconfig`, `HIGH,CRITICAL`) | **0 Vulns, 0 Secrets, 0 Misconfigs** | All 6 previous Spring 6.2 EOL CVEs eliminated (`~/vaaleo-qa/trivy-sb4.json`). |
+| Docker Compose base + prod HTTPS overlay (`infra/compose.yaml` + `infra/compose.prod.yaml`) | **Passed** (exit 0) | Validated Caddy TLS termination, HSTS, 1.6 MB body cap, `TRUST_PROXY_HEADERS=true`, `read_only: true`. |
+| Android full build (`versionCode 3`, `0.1.0-beta.2` + `0.1.0` AAB) | **Passed** (exit 0) | `34/34` JVM tests (`EngineTest` 17, `EngineEvaluationTest` 12, `StudioTest` 5), Lint `0 errors / 2 warnings`. |
+| String parity & credential scan (`qa/verify.py`, `qa/check_secrets.py`) | **Passed** (exit 0) | 187 paired EN/SW strings; `0` credential hits. |
+| Signed `v0.1.0-beta.2` APK (`./qa/sign_beta.sh`) | **Passed** (exit 0) | Same `CN=VaaLeo Internal Beta` RSA-3072 key (`v3` scheme), `zipalign -c -P 16 4`, non-debuggable, no `CAMERA` / `READ_CALENDAR`. |
+| Physical Pixel 7 (`27141FDH2003RS`, Android 17 / API 37): `beta.1` → `beta.2` upgrade | **Passed** (exit 0) | Seeded 3 garments on `v0.1.0-beta.1` (`versionCode 2`), upgraded in-place to `v0.1.0-beta.2` (`versionCode 3`), verified all 3 garments and language preserved intact, `0` crashes. |
+| Physical Pixel 7: Compact `320dp` (`wm density 540`) + `1.3x` Large Font + Reduced Motion (`0`) | **Passed** (exit 0) | Verified `Today` and `Wardrobe` screens remain reachable and unclipped with `0` crashes; 2 PNGs saved in `~/vaaleo-qa/release-v0.1.0-beta.2/screenshots/`. |
+| Physical Samsung Galaxy M23 5G (`RFCWA05JQ4B`, Android 14 / API 34) | **Side-by-side install passed** | Verified `tz.vaaleo.studio` (`v0.1.0-beta.1`) installs cleanly alongside `tz.vaaleo` on Android 14; interactive UI skipped because device was PIN-locked. |
+| Local headless API 37 emulator (`qa.avd`) | **Blocked (SwiftShader SIGSEGV)** | QEMU2 CPU thread hang / exit 139 under headless SwiftShader; physical Pixel 7 used for all runtime checks instead. Physical Android 10 (API 29) hardware remains unavailable locally. |
+
+## Verified artifact SHA-256 hashes (`v0.1.0-beta.2`)
+
+```text
+1dd09e646e3debca8dbbb6cb06fb49b36a4df95c70c18befcbd57b094ae92b42  vaaleo-0.1.0-beta.2-offline.apk  (signed internal beta, tz.vaaleo.studio, versionCode 3)
+78137816b5ba1b1975bcbc4a524c6887fbb767429e21f5bc20cf073ac1712053  vaaleo-0.1.0-release-unsigned.aab (unsigned production AAB, tz.vaaleo, versionCode 3)
+2804009ab019bb192fdb9800cd5d1d7e4494517540e61fbf2f9e218b896dfb74  android/app/build/outputs/apk/debug/app-debug.apk
+35b38fb17713650b337f7c3e7d7647684177555c69b7dde13a398bebf1c3a208  backend/target/gateway-0.1.jar
+```
+
+---
+
+# Release Readiness & Beta Verification (`v0.1.0-beta.1`) · 2026-12-25
+
+Branch `release/production-readiness`, worktree `/home/raphael/.t3/projects/vaaleo-release`, based on `design/v2` (`1ad8ec2`, which already includes all `main` commits through `3bf85a7`). Ubuntu x86_64, OpenJDK 21.0.13.1, Gradle 9.6.0, Maven wrapper, Docker Compose, Trivy, Android SDK compile/target 37 (`minSdk 29`), physical Pixel 7 (`27141FDH2003RS`, Android 17 / API 37). Only the isolated `tz.vaaleo.studio` package was installed/modified on the Pixel 7; `tz.vaaleo` was untouched.
+
+## Verification commands & results
+
+| Check | Result | Notes / Evidence |
+|---|---|---|
+| Backend unit, durability & fail-closed tests (`(cd backend && ./mvnw -B clean verify)`) | **21/21 passed** (exit 0) | Includes quota storage fault fail-closed, bounded provider response bodies/latency, durable restart, CGNAT fairness, and installation key hijack rejection. Patched `backend/pom.xml` to Spring Boot `3.5.16`, Tomcat `10.1.63`, Jackson `2.22.4`. |
+| Packaged gateway loopback smoke test (`python3 qa/gateway_smoke.py`) | **Passed** (exit 0) | Verified `/health`, disabled providers (`503`), redacted error payloads (`trace` + `error` only), persistent quota counter across restart, and graceful Tomcat shutdown. |
+| Docker Compose validation (`docker compose -f infra/compose.yaml config -q`) | **Passed** (exit 0) | Validated read-only rootfs and `quota_data:/data` mount. |
+| Android JVM unit & evaluation tests (`:app:testDebugUnitTest`) | **34/34 passed** (exit 0) | `EngineTest` (17), `EngineEvaluationTest` (12), `StudioTest` (5); 0 skipped, 0 failures. |
+| Android Lint (`:app:lintDebug`) | **0 errors, 2 warnings** (exit 0) | `android/app/build/reports/lint-results-debug.txt` (library lint API compatibility + `AppBundleLocaleChanges`). |
+| Full Android build (`:app:assembleDebug :app:assembleDebugAndroidTest :app:assembleBeta :app:assembleRelease :app:bundleRelease`) | **Passed** (exit 0) | Produced `app-beta-unsigned.apk` (`tz.vaaleo.studio`, `0.1.0-beta.1`, `versionCode 2`, non-debuggable, `BuildConfig.API=""`, `CALENDAR=false`) and unsigned `app-release.aab` (`tz.vaaleo`, `0.1.0`, `versionCode 2`). |
+| Physical Pixel 7 instrumentation (`JourneyTest`, `PrivacyTest`, `StudioJourneyTest`) | **14/14 passed** in `36.912s` (exit 0) | Includes credential-free export check, wear-learning deduplication, EXIF rotation, 500-item photo-backed wardrobe scrolling (`2` licensed JPEGs, `TOTAL PSS 218 MB`), and assistant IME/semantics checks. |
+| In-place upgrade safety on Pixel 7 (`tz.vaaleo.studio` `0.1` → `release/production-readiness`) | **Passed** (exit 0) | Preserved `Piece`, `Plan`, `PreferenceSignal`, `Record`, installation identity, reminder hour, and image across upgrade. |
+| Signed beta APK verification (`./qa/sign_beta.sh`) | **Passed** (exit 0) | RSA-3072 internal beta key (`CN=VaaLeo Internal Beta`), `apksigner verify` (v3 scheme) passed, `zipalign -c -P 16 4` passed, manifest verified non-debuggable with no `CAMERA` or `READ_CALENDAR`. |
+| Signed beta APK fresh install & end-to-end walkthrough on Pixel 7 | **Passed** (exit 0) | Fresh install (`0` preloaded test items), cold start `698 ms`, onboarding (`English`), manual Top/Bottom/Shoes creation, `Today` studio + honest offline explanation (`Weather not checked`), `Wardrobe`, `Check`, `Ask VaaLeo`, `Me`, cold restart (`299 ms`) preserving all data, `0` crashes in `logcat`. Real screenshots captured locally. |
+| String parity & archive check (`python3 qa/verify.py`) | **Passed** (exit 0) | 187 paired EN/SW strings; all choice counts match. |
+| Secret scan (`python3 qa/check_secrets.py`) | **0 hits** (exit 0) | Source and first-level archives clean. |
+| Trivy filesystem scan (`vuln,secret,misconfig`, `HIGH,CRITICAL`) | **0 secrets, 0 misconfigs; 6 remaining CVEs in `backend/pom.xml`** | Reduced from 33 to 6 HIGH/CRITICAL CVEs by updating to Spring Boot `3.5.16`, Tomcat `10.1.63`, Jackson `2.22.4`. Remaining 6 CVEs (`CVE-2026-59414`, `CVE-2026-59282`, `CVE-2026-47889`, `CVE-2026-47884`, `CVE-2026-47890`, `CVE-2026-59313`) require a major Spring Boot `4.0` / Spring Framework `7.0.9` upgrade; intentionally deferred while `v0.1.0-beta.1` is offline-only and backend is not publicly hosted. |
+| Remote GitHub Actions CI | **Blocked by account/billing `startup_failure`** | Repo Actions enabled (`allowed_actions: all`), yet all push runs and GitHub's own Dependabot runs fail in `0s–2s` with `startup_failure`. Local equivalent pipeline codified in `qa/release.sh` and `.github/workflows/checks.yml` updated with API 29+35 matrix, gateway smoke test, and artifact uploads. |
+
+## Verified artifact SHA-256 hashes (`v0.1.0-beta.1`)
+
+```text
+66c23388f8682d0f5e36771814920bcba1395f242af383f871aa427c838224ec  vaaleo-0.1.0-beta.1-offline.apk  (signed internal beta, tz.vaaleo.studio)
+f465d53e776638abdabd022a4f382247d55c5741e5509422d59d8f42a5e272a3  vaaleo-0.1.0-release-unsigned.aab (unsigned production AAB, tz.vaaleo)
+8db661f6d1b1d8cc0a72aa617291ce0433533d65559a800ca3d7579f9dc4200c  android/app/build/outputs/apk/debug/app-debug.apk
+243eab22d278b720def42983a83083d5ca073caddcbc90cbf7786dab35bd0519  backend/target/gateway-0.1.jar
+```
+
+---
+
+# Design V2 · local acceptance · 2026-12-25
+
+Branch `design/v2`, base `3bf85a7`, app revision `e714d17`. Ubuntu x86_64, OpenJDK 21.0.13.1, Gradle 9.6.0, compile/target 37, minimum 29. Pixel 7, Android 17 API 37. Only the isolated `tz.vaaleo.studio` debug profile was used. Local build outputs and photos excluded from Git.
+
+- Baseline `(cd android && ./gradlew --offline :app:testDebugUnitTest)` exited 0 with 29 tests. Initial instrumented run hit onboarding recreation timing. After awaiting the new screen the 11-test suite passed. A later 12-test iteration exposed full-width wrap and activity timing. The new gesture clamps to one garment and instrumentation awaits destruction of the language picker activity.
+- `(cd android && ./gradlew --offline -PstudioQA --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :app:bundleRelease)` exited 0. JVM 34 passed (17 Engine, 12 EngineEvaluation, 5 Studio), no skipped tests. See `android/app/build/test-results/testDebugUnitTest/` and `android/app/build/reports/lint-results-debug.txt`.
+- `python3 qa/verify.py` and `python3 qa/check_secrets.py` initially blocked by missing archives in fresh checkout. Both exited 0 after packaging and reusing the existing unchanged backend JAR. 188 paired resources, matching choice counts, unsigned release bundle, zero source/first-level archive pattern hits. No changes to backend or dependencies. Remote CI, full dependency scan and live services not run here.
+- `apksigner verify android/app/build/outputs/apk/debug/app-debug.apk` and `aapt dump badging android/app/build/outputs/apk/debug/app-debug.apk` from SDK build-tools 36.0.0 passed. Debug SHA-256 `65f53e293c41e05c55601fb2c7943b37546a6f50629b95bf45ad6d69de8c3b3b`. Unsigned bundle `android/app/build/outputs/bundle/release/app-release.aab` SHA-256 `093f3528fb3274daa62aa08eeadafaae4ca365101199a8216d40716fa184e938`.
+- Device setup from repository root, only on a disposable QA profile. `adb install -r android/app/build/outputs/apk/debug/app-debug.apk` and `adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` both exited 0. Run `adb -d shell am instrument -w -e class tz.vaaleo.StudioJourneyTest,tz.vaaleo.JourneyTest tz.vaaleo.studio.test/androidx.test.runner.AndroidJUnitRunner`. A USB interruption lost the first command's result. Android TestRunner logged 11 passes and an assistant timeout waiting for the offline reply. Isolated rerun with `-e class tz.vaaleo.JourneyTest#localAssistantSwapAndAdversarialText` passed in 4.452s.
+- The second run also logged an assistant timeout, this time after the second Send tap. The test had tapped coordinates during keyboard motion. Test-only revision exercises the enabled Send semantics action and keyboard IME action. `(cd android && ./gradlew --offline -PstudioQA --max-workers=2 :app:assembleDebugAndroidTest :app:lintDebug)` exited 0. Lint had zero errors and four warnings (library lint compatibility, dynamic locales and two existing unused strings).
+- Visual QA used a temporary instrumentation fixture reading the owner's PNG in the isolated QA cache. Only garment regions were used to seed local Room rows. No images or seed code in the app or Git. Pixel 7 screenshots during iteration are under ignored `android/app/build/outputs/qa/` including Today (before/after action spacing), dark Kiswahili, Kanzu, Wardrobe, detail, photo editor, Ask, manual shopping verdict and Me. The camera alignment frame is on the in-app preview after capture. The system camera handles capture. No fabricated forecast or generated outfit composite. The 500-row test used the existing synthetic bitmap fallback for this branch.
+- Remaining unverified gates include the physical camera capture/cancel round trip, human-ear TalkBack, 320dp large text and keyboard-only walkthrough, reduced motion, Android 10 hardware, live gateway and pilot usability. No public deployment, paid operations or release signing. Existing release blockers below still apply.
+- Final test revision `2a2014b` with app `e714d17`. Both APKs installed in the disposable studio package. `adb -d shell pm clear tz.vaaleo.studio` exited 0 before the clean run. The above instrumentation command exited 0, 12 passed in 41.596s, none skipped. Recorded output on-device to tolerate USB interruptions, retrieved [runner summary](evidence/design-v2-instrumentation.txt), removed the temporary log, uninstalled the test package and cleared QA fixtures. Verified English Today on the final APK, empty/partial closet and manual entry. Launch the installed app labelled VaaLeo via `adb shell am start -n tz.vaaleo.studio/tz.vaaleo.MainActivity` to distinguish from the original installation.
+
 # Local & CI QA evidence (Phase III: Technical Hardening)
 
 25 December 2026 (17:25 EAT). Working tree over `b1e12b0` (`main`, Phase III Technical Hardening: durable file-backed quota management + CGNAT-safe cryptographic installation identity, strictly grounded recommendation explanations, GitHub Actions CI with Trivy, physical Pixel 7 hardware checks, and closed pilot preparation). No release signature.

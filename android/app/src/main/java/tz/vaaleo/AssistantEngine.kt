@@ -75,7 +75,7 @@ object AssistantEngine {
         }
 
         // 2. Wardrobe gaps
-        if (Regex("missing|kosekana|need to buy|nunua nini|gap", RegexOption.IGNORE_CASE).containsMatchIn(q)) {
+        if (Regex("missing|kosekan|need to buy|nunua nini|gap", RegexOption.IGNORE_CASE).containsMatchIn(q)) {
             return RemoteAssistantPlan(tool = "wardrobe_gaps", occasion = occ)
         }
 
@@ -171,8 +171,10 @@ object AssistantEngine {
                     )
                 } else {
                     val fixed = (currentLook.ids - target.id).toSet()
-                    val swap =
-                        Engine.suggest(items, rules, logs, fixed, setOf(target.id))
+                    val swap = if (target.kind >= 4) {
+                        items.asSequence().filter { it.kind == target.kind && it.id != target.id && rules.allows(it) }
+                            .mapNotNull { replacement(currentLook, it, rules, logs) }.maxByOrNull { it.points }
+                    } else Engine.suggest(items, rules, logs, fixed, setOf(target.id))
                             .firstOrNull { cand -> cand.pieces.any { it.kind == plan.kind } }
                     if (swap == null) {
                         AssistantOutcome(
@@ -190,7 +192,7 @@ object AssistantEngine {
                 val nextOcc = if (plan.occasion in 0..10) plan.occasion else rules.occasion
                 val nextDress = if (plan.dress in 1..3) plan.dress else rules.code
                 val nextRules = rules.copy(occasion = nextOcc, code = nextDress)
-                val locked = if (safeAnchor != null) setOf(safeAnchor) else emptySet()
+                val locked = pins + listOfNotNull(safeAnchor)
                 val looks = Engine.suggest(items, nextRules, logs, locked = locked, avoid = safeExcludes)
                 val chosen = looks.firstOrNull()
                 if (chosen == null) {
@@ -263,7 +265,7 @@ object AssistantEngine {
             }
 
             "check_item_compatibility" -> {
-                val candidate = Piece(id = "prospective", name = plan.query.ifBlank { "Item" }, kind = plan.kind.coerceIn(0, 5), color = plan.color)
+                val candidate = Piece(id = "prospective", name = plan.query.ifBlank { if (swahili) "Vazi la kujaribu" else "Prospective item" }, kind = plan.kind.coerceIn(0, 5), color = plan.color)
                 val eval = Engine.evaluateShop(candidate, items, rules)
                 val msg =
                     when (eval.verdict) {

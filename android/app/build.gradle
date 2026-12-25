@@ -16,16 +16,24 @@ android {
   applicationId 'tz.vaaleo'
   minSdk 29
   targetSdk 37
-  versionCode 1
-  versionName '0.1'
+  versionCode 3
+  versionName '0.1.0'
   buildConfigField 'String','API','"'+origin+'"'
  }
  buildTypes {
   debug {
+   if (project.hasProperty("studioQA")) applicationIdSuffix ".studio"
    buildConfigField "boolean","CALENDAR","true"
    if (project.hasProperty("localGateway")) buildConfigField "String","API",'"http://127.0.0.1:18647"'
   }
   release { buildConfigField "boolean","CALENDAR","false" }
+  beta {
+   initWith release
+   applicationIdSuffix ".studio"
+   versionNameSuffix "-beta.2"
+   matchingFallbacks = ['release']
+   buildConfigField 'String','API','""'
+  }
  }
  buildFeatures { compose true; buildConfig true }
 }

@@ -1,0 +1,10 @@
+
+tz.vaaleo.StudioJourneyTest:..
+tz.vaaleo.JourneyTest:..........
+
+Time: 41.596
+
+OK (12 tests)
+
+
+0
