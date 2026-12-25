@@ -6,25 +6,34 @@
 
 - **Local-first storage**: Wardrobe items, photos, plans, wear history, and learned preference signals stay on-device in sandboxed Room SQLite (`closet`) and app-private `files/pieces/`.
 - **Backup exclusion**: `android:allowBackup="false"`, `android:fullBackupContent="false"`, `android:dataExtractionRules="@xml/transfer"`.
-- **No unnecessary SDKs**: Zero advertising SDKs, zero analytics trackers, zero crash-reporting PII collectors.
-- **Explicit opt-in for external processing**: Cloud features are disabled by default (`online = false`, `autoPhoto = false`). Default builds ship with `BuildConfig.API = ""`.
-- **Data minimization**:
-  - Photos are resized to `<= 960px` and re-encoded to JPEG (stripping EXIF/GPS metadata) before storage or opt-in `/tag` upload.
-  - `/assistant` transmits only canonical wardrobe tags (`id`, `name`, `kind`, `color`, `dress`, `warmth`) — never photos, never calendar titles, never personal notes.
-  - `/weather` transmits only a city/town name — never GPS coordinates.
-  - On-device calendar import (`READ_CALENDAR`, debug-only until physical-device sign-off) reads only `TITLE` and `BEGIN` for up to 30 upcoming timed events over 30 days locally and never transmits calendar data to any server.
-- **User control & deletion**: Users can inspect and reset learned preferences (`Me → Style preferences`), export local JSON without photos or installation tokens (`Me → Privacy and data`), revoke online consent (clearing `installation` and `autoPhoto`), or permanently delete all local data.
-- **Redacted server logs & hardened gateway**: Gateway runs on Spring Boot `4.0.11` / Jackson 3 (`0` HIGH/CRITICAL Trivy CVEs), emits only `trace=<uuid> status=<code>`, fails closed (`503`) on quota storage faults, and ships with a TLS reverse-proxy overlay (`infra/compose.prod.yaml` + `infra/Caddyfile`) that enforces HTTPS, HSTS, and a 1.6 MB request body cap.
+- **No third-party analytics or ad SDKs**: Zero advertising SDKs, zero third-party telemetry libraries, zero crash-reporting PII collectors.
+- **Explicit opt-in for external processing**: Cloud features (`online = false`, `autoPhoto = false`) and optional usage analytics (`analytics = false`) are disabled by default. Default builds without `-PapiUrl` ship with `BuildConfig.API = ""`.
+- **Gemini Free Tier privacy boundary (`AI_DATA_TIER=free`)**:
+  - Unpaid Gemini API terms allow Google to use prompts/inputs to improve models and allow human review.
+  - Therefore, on the zero-cost Cloudflare deployment (`AI_DATA_TIER=free`), the gateway **blocks `/tag` (garment photos) and `/assistant` (wardrobe records + free-form user messages)** with `503` before any upstream call. Android falls back cleanly to local entry and the on-device `AssistantEngine`.
+  - Only sanitized, non-PII short slot strings (`<= 200` chars, emails/phones/URLs rejected) are permitted on `/intent`.
+- **Weather data minimization & attribution**:
+  - `/weather` transmits only a manually selected Tanzanian city/town name — never GPS coordinates.
+  - Weather forecasts are sourced from Open-Meteo's non-commercial API under **CC BY 4.0** with attribution shown in the Android UI (`Open-Meteo`) and Privacy notice, and cached 1 hour in SQLite to minimize upstream traffic.
+- **Optional privacy-preserving usage analytics**:
+  - Separate opt-in toggle in `Me → Privacy and data` (default off).
+  - Transmits only a random pseudonymous `installId` (UUID) and `appVersion` at most once per UTC day (`POST /analytics/ping`). Never collects wardrobe items, photos, assistant messages, contact info, advertising IDs, or GPS.
+  - Clearly distinguishes **opted-in installations** from unique human users.
+  - Individual installation records are automatically pruned after 30 days (`ANALYTICS_RETENTION_DAYS=30`); aggregated daily/monthly/yearly totals remain for project evaluation.
+  - Turning off analytics or deleting all local data issues `DELETE /analytics/me` (authenticated by `X-Analytics-Id` + `X-Analytics-Key`) to immediately remove the installation record and clears all local analytics identifiers.
+  - Owner analytics endpoints (`/admin/analytics`, `/admin/dashboard`) require a separate `ADMIN_ANALYTICS_SECRET` Bearer token and fail closed (`503`) if unconfigured.
+- **User control & export**: Users can inspect and reset learned preferences (`Me → Style preferences`), export local JSON without photos, installation keys, or analytics keys (`Me → Privacy and data`), revoke online/analytics consent, or permanently delete all local data.
+- **Redacted server logs**: Both the Cloudflare Workers gateway and Java Spring Boot gateway emit only `trace=<uuid> status=<code>` on errors and never log request bodies, secrets, or user content.
 
 ## 2. Tanzania Personal Data Protection Act (PDPA 2022) — Owner Review Items
 
-- [ ] Confirm data controller registration and lawful basis / explicit consent wording in Kiswahili and English for optional cloud photo/text processing.
-- [ ] Review cross-border transfer requirements before sending real user garment photos or styling queries to Google (Gemini API) or OpenAI servers outside Tanzania.
-- [ ] Upgrade Gemini API from Free Tier (where Google may review/use inputs to improve services) to **Paid Tier** (or funded OpenAI with `store=false` and DPA) before inviting real pilot users.
-- [ ] Verify Open-Meteo commercial licensing terms before commercial launch.
-- [ ] Publish owner-controlled privacy policy URL and user rights contact (access, correction, deletion).
+- [ ] Confirm data controller registration and lawful basis / explicit consent wording in Kiswahili and English before wider public release beyond the colleague pilot.
+- [ ] Review cross-border transfer requirements for Cloudflare Workers edge processing and Open-Meteo / Gemini API requests outside Tanzania.
+- [ ] Upgrade Gemini API from Free Tier to **Paid Tier** (`AI_DATA_TIER=paid`, where Google excludes inputs from model training) before ever enabling cloud `/tag` or `/assistant` for real users.
+- [ ] Verify Open-Meteo commercial licensing terms before any commercial launch.
+- [ ] Publish owner-controlled privacy policy URL and user rights contact (access, correction, deletion) prior to Play Store publication.
 
-## 3. Google Play Data Safety Declaration — Draft Mapping (Default Offline Build vs. Online Staging)
+## 3. Google Play Data Safety Declaration — Draft Mapping (Default Offline Build vs. Online Beta)
 
 - **Default offline build (`BuildConfig.API = ""`)**: Collects/shares **no** user data off-device.
-- **Online-enabled build (`-PapiUrl=https://...`)**: Disclose optional, user-initiated transmission of (a) selected garment photo (`Photos and videos`) for category/attribute detection, (b) typed styling query (`App activity / user content`) for assistant intent, and (c) manually selected city name (`Approximate location`) for weather — all ephemeral on VaaLeo's gateway, encrypted in transit (HTTPS), and subject to the selected AI/weather provider's retention terms.
+- **Online zero-cost beta build (`-PapiUrl=https://...`, `AI_DATA_TIER=free`)**: Disclose optional, user-initiated transmission of (a) manually selected city name (`Approximate location`) for Open-Meteo weather, (b) optional pseudonymous installation UUID + app version (`App info and performance`) only when usage statistics are opted in, and (c) sanitized non-personal garment slot text if `/intent` is invoked — all encrypted in transit (HTTPS) and removable via in-app controls. Personal photos and private wardrobe records stay strictly on-device.

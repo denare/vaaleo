@@ -26,6 +26,15 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: cloudflare-gateway/package-lock.json
+
+      - name: Cloudflare Workers gateway typecheck & tests
+        run: cd cloudflare-gateway && npm ci && npm run typecheck && npm test
+
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v6
 

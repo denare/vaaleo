@@ -125,7 +125,9 @@
     <string name="failedOnline">Hatujatambua vazi hili. Chagua aina hapa chini.</string>
     <string name="autoPhoto">Tambua nguo kwenye picha mpya</string>
     <string name="autoNotice">Kila picha mpya ya nguo itatumwa mtandaoni ili kupendekeza aina ya vazi. Tumia picha za nguo pekee. Unaweza kuzima huduma hii kwenye Faragha.</string>
-    <string name="onlineNotice">Taarifa za hali ya hewa zinahitaji jina la jiji lako. Ukiomba ushauri, tunatuma swali lako, maelezo ya tukio na vitambulisho, majina na sifa za hadi nguo 80 zinazopatikana kwa huduma ya AI. Picha zinahitaji ruhusa tofauti. Epuka taarifa binafsi. Unaweza kuzima huduma hii wakati wowote.</string>
+    <string name="onlineNotice">Taarifa za hali ya hewa zinatumia jina la jiji lako kupitia Open-Meteo (CC BY 4.0). Huduma za mtandaoni zinaporejea kutopatikana au kuwekewa mipaka, simu yako hutumika. Epuka taarifa binafsi. Unaweza kuzima wakati wowote.</string>
+    <string name="analyticsOpt">Shiriki takwimu zisizo na utambulisho</string>
+    <string name="analyticsNotice">Si lazima. Huhesabu usakinishaji wa programu (si watu binafsi) na toleo la programu pekee. Hakuna nguo, picha, maswali au GPS vinavyokusanywa. Kuzima hufuta rekodi ya usakinishaji wako.</string>
     <string name="assistantFallback">Huduma ya mtandaoni haipatikani. Jibu hili limetolewa na simu yako.</string>
     <string name="allow">Ruhusu</string>
     <string name="stale">Mara ya mwisho</string>
