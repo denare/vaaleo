@@ -14,7 +14,7 @@
   - `/weather` transmits only a city/town name — never GPS coordinates.
   - On-device calendar import (`READ_CALENDAR`, debug-only until physical-device sign-off) reads only `TITLE` and `BEGIN` for up to 30 upcoming timed events over 30 days locally and never transmits calendar data to any server.
 - **User control & deletion**: Users can inspect and reset learned preferences (`Me → Style preferences`), export local JSON without photos or installation tokens (`Me → Privacy and data`), revoke online consent (clearing `installation` and `autoPhoto`), or permanently delete all local data.
-- **Redacted server logs**: Gateway logs emit only `trace=<uuid> status=<code>`.
+- **Redacted server logs & hardened gateway**: Gateway runs on Spring Boot `4.0.11` / Jackson 3 (`0` HIGH/CRITICAL Trivy CVEs), emits only `trace=<uuid> status=<code>`, fails closed (`503`) on quota storage faults, and ships with a TLS reverse-proxy overlay (`infra/compose.prod.yaml` + `infra/Caddyfile`) that enforces HTTPS, HSTS, and a 1.6 MB request body cap.
 
 ## 2. Tanzania Personal Data Protection Act (PDPA 2022) — Owner Review Items
 

@@ -1,3 +1,33 @@
+# Final Production Completion & Beta.2 Verification (`v0.1.0-beta.2`) · 2026-12-25
+
+Branch `release/production-readiness`, worktree `/home/raphael/.t3/projects/vaaleo-release`. Supersedes `v0.1.0-beta.1` with Spring Boot `4.0.11` / Jackson 3 backend upgrade (**0 HIGH/CRITICAL Trivy CVEs**), production HTTPS reverse-proxy overlay (`infra/Caddyfile` + `infra/compose.prod.yaml`), Play App Signing script (`qa/sign_release.sh`), live Open-Meteo gateway verification, multi-device Android 14 side-by-side install, and physical Pixel 7 `v0.1.0-beta.1` → `v0.1.0-beta.2` upgrade + compact `320dp` / `1.3x` large-font / reduced-motion verification.
+
+| Check | Result | Notes / Evidence |
+|---|---|---|
+| Backend Spring Boot `4.0.11` + Jackson 3 (`(cd backend && ./mvnw -B clean verify)`) | **21/21 passed** (exit 0) | Migrated `Gateway.java`, `Providers.java`, `QuotaStore.java`, `GatewayTest.java` to `tools.jackson.databind.*`. |
+| Packaged gateway loopback smoke (`python3 qa/gateway_smoke.py`) | **Passed** (exit 0) | `/health`, disabled providers (`503`), redacted `trace`+`error`, persistent quota across restart, graceful shutdown. |
+| Live Open-Meteo & fail-closed AI probe (loopback `WEATHER_ENABLED=true`) | **Passed** (exit 0) | Real Dar es Salaam forecast returned (`27.2°C`, `86%` humidity, `98%` rain prob); `/session` returned `503` without AI keys. |
+| Trivy FS scan (`vuln,secret,misconfig`, `HIGH,CRITICAL`) | **0 Vulns, 0 Secrets, 0 Misconfigs** | All 6 previous Spring 6.2 EOL CVEs eliminated (`~/vaaleo-qa/trivy-sb4.json`). |
+| Docker Compose base + prod HTTPS overlay (`infra/compose.yaml` + `infra/compose.prod.yaml`) | **Passed** (exit 0) | Validated Caddy TLS termination, HSTS, 1.6 MB body cap, `TRUST_PROXY_HEADERS=true`, `read_only: true`. |
+| Android full build (`versionCode 3`, `0.1.0-beta.2` + `0.1.0` AAB) | **Passed** (exit 0) | `34/34` JVM tests (`EngineTest` 17, `EngineEvaluationTest` 12, `StudioTest` 5), Lint `0 errors / 2 warnings`. |
+| String parity & credential scan (`qa/verify.py`, `qa/check_secrets.py`) | **Passed** (exit 0) | 187 paired EN/SW strings; `0` credential hits. |
+| Signed `v0.1.0-beta.2` APK (`./qa/sign_beta.sh`) | **Passed** (exit 0) | Same `CN=VaaLeo Internal Beta` RSA-3072 key (`v3` scheme), `zipalign -c -P 16 4`, non-debuggable, no `CAMERA` / `READ_CALENDAR`. |
+| Physical Pixel 7 (`27141FDH2003RS`, Android 17 / API 37): `beta.1` → `beta.2` upgrade | **Passed** (exit 0) | Seeded 3 garments on `v0.1.0-beta.1` (`versionCode 2`), upgraded in-place to `v0.1.0-beta.2` (`versionCode 3`), verified all 3 garments and language preserved intact, `0` crashes. |
+| Physical Pixel 7: Compact `320dp` (`wm density 540`) + `1.3x` Large Font + Reduced Motion (`0`) | **Passed** (exit 0) | Verified `Today` and `Wardrobe` screens remain reachable and unclipped with `0` crashes; 2 PNGs saved in `~/vaaleo-qa/release-v0.1.0-beta.2/screenshots/`. |
+| Physical Samsung Galaxy M23 5G (`RFCWA05JQ4B`, Android 14 / API 34) | **Side-by-side install passed** | Verified `tz.vaaleo.studio` (`v0.1.0-beta.1`) installs cleanly alongside `tz.vaaleo` on Android 14; interactive UI skipped because device was PIN-locked. |
+| Local headless API 37 emulator (`qa.avd`) | **Blocked (SwiftShader SIGSEGV)** | QEMU2 CPU thread hang / exit 139 under headless SwiftShader; physical Pixel 7 used for all runtime checks instead. Physical Android 10 (API 29) hardware remains unavailable locally. |
+
+## Verified artifact SHA-256 hashes (`v0.1.0-beta.2`)
+
+```text
+1dd09e646e3debca8dbbb6cb06fb49b36a4df95c70c18befcbd57b094ae92b42  vaaleo-0.1.0-beta.2-offline.apk  (signed internal beta, tz.vaaleo.studio, versionCode 3)
+78137816b5ba1b1975bcbc4a524c6887fbb767429e21f5bc20cf073ac1712053  vaaleo-0.1.0-release-unsigned.aab (unsigned production AAB, tz.vaaleo, versionCode 3)
+2804009ab019bb192fdb9800cd5d1d7e4494517540e61fbf2f9e218b896dfb74  android/app/build/outputs/apk/debug/app-debug.apk
+35b38fb17713650b337f7c3e7d7647684177555c69b7dde13a398bebf1c3a208  backend/target/gateway-0.1.jar
+```
+
+---
+
 # Release Readiness & Beta Verification (`v0.1.0-beta.1`) · 2026-12-25
 
 Branch `release/production-readiness`, worktree `/home/raphael/.t3/projects/vaaleo-release`, based on `design/v2` (`1ad8ec2`, which already includes all `main` commits through `3bf85a7`). Ubuntu x86_64, OpenJDK 21.0.13.1, Gradle 9.6.0, Maven wrapper, Docker Compose, Trivy, Android SDK compile/target 37 (`minSdk 29`), physical Pixel 7 (`27141FDH2003RS`, Android 17 / API 37). Only the isolated `tz.vaaleo.studio` package was installed/modified on the Pixel 7; `tz.vaaleo` was untouched.

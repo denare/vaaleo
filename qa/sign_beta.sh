@@ -9,7 +9,7 @@ input=android/app/build/outputs/apk/beta/app-beta-unsigned.apk
 output="${1:?Supply a new output APK path}"
 test ! -e "$output"
 manifest=$("$tools/aapt" dump badging "$input")
-grep -q "^package: name='tz.vaaleo.studio'.*versionName='0.1.0-beta.1'" <<<"$manifest"
+grep -Eq "^package: name='tz\.vaaleo\.studio'.*versionName='0\.1\.0-beta\.[0-9]+'" <<<"$manifest"
 if grep -Eq 'application-debuggable|READ_CALENDAR|android.permission.CAMERA' <<<"$manifest"; then
   echo 'Unexpected beta manifest' >&2
   exit 1

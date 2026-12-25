@@ -1,6 +1,6 @@
 # VaaLeo — Beta Distribution & Google Play Preparation Package
 
-> **Status**: Draft prepared from the verified `v0.1.0-beta.1` implementation (`release/production-readiness`). Do **not** publish to Google Play until owner legal/privacy review, production upload signing, and closed-pilot acceptance criteria are satisfied.
+> **Status**: Prepared from the verified `v0.1.0-beta.2` implementation (`release/production-readiness`). Do **not** publish to Google Play until owner legal/privacy review, Play App Signing upload key configuration, and closed-pilot acceptance criteria are satisfied.
 
 ---
 
@@ -64,15 +64,16 @@ VaaLeo is a private, offline-first digital wardrobe and daily outfit assistant d
 
 ---
 
-## 4. Simple Installation Instructions for Colleagues (No Developer Tools Needed)
+## 4. Simple Installation & Upgrade Instructions for Colleagues (No Developer Tools Needed)
 
-These instructions are for colleagues testing the private `v0.1.0-beta.1` beta on an Android phone (Android 10 / API 29 or newer). You do **not** need Android Studio, a computer, or developer mode.
+These instructions are for colleagues testing the private `v0.1.0-beta.2` beta on an Android phone (Android 10 / API 29 or newer). You do **not** need Android Studio, a computer, or developer mode.
 
-1. **Download the APK**: Open the private GitHub pre-release link shared by the VaaLeo team on your Android phone and tap **`vaaleo-0.1.0-beta.1-offline.apk`** to download it.
-2. **Open the downloaded file**: Tap the download notification (or open your **Files** app → **Downloads** → tap `vaaleo-0.1.0-beta.1-offline.apk`).
+1. **Download the APK**: Open the private GitHub pre-release link shared by the VaaLeo team on your Android phone and tap **`vaaleo-0.1.0-beta.2-offline.apk`** to download it.
+2. **Open the downloaded file**: Tap the download notification (or open your **Files** app → **Downloads** → tap `vaaleo-0.1.0-beta.2-offline.apk`).
 3. **Allow installation from your browser / Files app** (first time only): Android will ask *"For your security, your phone currently isn't allowed to install unknown apps from this source."* Tap **Settings** → toggle **Allow from this source** → tap **Back**.
-4. **Tap Install**: Wait a few seconds, then tap **Open**.
-5. **First launch**: Choose **Kiswahili** or **English**, then add 4–6 garments in **Wardrobe** to start exploring **Today**, **Check**, and **Ask VaaLeo**.
+4. **Tap Install / Update**:
+   - **New testers**: Tap **Install**, then **Open**, choose **Kiswahili** or **English**, and add 4–6 garments in **Wardrobe**.
+   - **Existing `v0.1.0-beta.1` testers**: Tap **Update** — `v0.1.0-beta.2` uses the exact same package (`tz.vaaleo.studio`) and internal beta signing key (`CN=VaaLeo Internal Beta`), so all existing wardrobe items, photos, plans, and preferences are preserved automatically.
 
 ### Important Beta Notes for Testers
 - **Supported Android versions**: Android 10 (API 29) through Android 17 (API 37).
@@ -84,9 +85,24 @@ These instructions are for colleagues testing the private `v0.1.0-beta.1` beta o
 
 ---
 
-## 5. Known Limitations (`v0.1.0-beta.1`)
+## 5. Known Limitations (`v0.1.0-beta.2`)
 
-1. **Offline-only build**: Online weather, AI photo tagging, and remote assistant gateway calls are disabled until live HTTPS hosting, paid AI provider terms, and legal privacy review are approved by the owner.
+1. **Offline-only beta build**: Online weather, AI photo tagging, and remote assistant gateway calls remain disabled in `v0.1.0-beta.2` (`BuildConfig.API = ""`) until the owner authorizes paid AI provider credentials, Open-Meteo commercial terms, live HTTPS hosting, and legal privacy sign-off.
 2. **Calendar import disabled**: `READ_CALENDAR` is excluded from beta and release builds until physical-device validation and policy sign-off are complete.
-3. **Hardware verification scope**: Automated and manual verification completed on physical Pixel 7 (Android 17 / API 37). Physical Android 10 (API 29) hardware, human-ear TalkBack audio walkthrough, and real-participant closed pilot feedback remain pending owner/tester sessions.
+3. **Hardware verification scope**: Automated and manual physical-device verification completed on Pixel 7 (Android 17 / API 37). Physical Android 10 (API 29) hardware, human-ear TalkBack audio walkthrough, physical camera capture/cancel supervision, and real-participant closed pilot feedback remain pending owner/tester sessions.
 4. **Beta signing key**: Signed with a separate internal beta keystore (`vaaleo-internal-beta`), not the permanent Google Play upload key.
+
+---
+
+## 6. Play App Signing & Production Signing Checklist (`tz.vaaleo`)
+
+- **Permanent application ID**: `tz.vaaleo` (`android/app/build.gradle`, `versionCode 3`, `versionName 0.1.0`).
+- **Play App Signing enrollment**: Enroll `tz.vaaleo` in Google Play App Signing so Google manages the final app signing key and the owner retains a separate **upload key** (RSA 2048/3072 or EC, stored offline outside Git with `chmod 600`).
+- **Signing command** (uses [qa/sign_release.sh](../qa/sign_release.sh), never commits keys or passwords):
+  ```bash
+  export VAALEO_RELEASE_KEYSTORE=/secure/path/vaaleo-play-upload.jks
+  export VAALEO_RELEASE_KEY_ALIAS=vaaleo-upload
+  export VAALEO_RELEASE_STORE_PASS_FILE=/secure/path/store.pass
+  ./qa/sign_release.sh android/app/build/outputs/bundle/release/app-release.aab /secure/out/vaaleo-0.1.0-play-signed.aab
+  ```
+- **Pre-submission legal & policy gates (owner required)**: Tanzania PDPA 2022 review, published privacy policy URL, Play Data Safety form submission, and closed-testing track review.
