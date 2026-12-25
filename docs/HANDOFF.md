@@ -1,17 +1,23 @@
 # VaaLeo handoff
 
-## 2026-12-25 · Production Readiness & Shareable Beta (`v0.1.0-beta.1`)
+## 2026-12-26 · Zero-Cost Cloudflare Serverless Deployment & Online Beta (`v0.1.0-beta.3`)
 
-- **Branch / Worktree**: `release/production-readiness` in `/home/raphael/.t3/projects/vaaleo-release` (branched from `design/v2` at `1ad8ec2`, which already includes all `main` commits through `3bf85a7`). Original worktrees (`/home/raphael/.t3/projects/vaaleo` and `/home/raphael/.t3/projects/vaaleo-design-v2`) untouched.
+- **Branch**: `feat/cloudflare-gateway-beta3` (branched from `origin/main` at `5139ff4`), integrated via PR into `main` on `denare/vaaleo` (Private).
+- **Live Cloudflare Workers Gateway**:
+  - URL: `https://vaaleo-gateway.vaaleo-cloudflare-gateway.workers.dev`
+  - Worker Version ID: `1ef5fefb-bf28-45a4-9df9-bc2817cdb822`
+  - Plan / Cost: Cloudflare Workers Free plan + SQLite-backed Durable Object (`GatewayState`) + Open-Meteo non-commercial API + Gemini API Free Tier (`gemini-3.5-flash-lite`) = **$0/month**.
+  - Secrets: `GEMINI_API_KEY` and `ADMIN_ANALYTICS_SECRET` stored exclusively in Cloudflare Worker Secrets (local owner backup of `ADMIN_ANALYTICS_SECRET` at `~/.local/share/vaaleo-beta/admin-analytics-secret`, `chmod 600`, outside Git).
 - **Completed scope**:
-  - Backend hardening: fail-closed quota storage persistence, bounded upstream response bodies/latency, loopback smoke test (`qa/gateway_smoke.py`), and Spring Boot `3.5.16` / Tomcat `10.1.63` / Jackson `2.22.4` security updates (eliminating 27 of 33 HIGH/CRITICAL Trivy CVEs; 0 secrets, 0 misconfigs).
-  - Android hardening: stripped installation credentials from local JSON export, deduplicated wear-learning signals, hardened photo/assistant interactions, hid clipped track captions, bumped version to `0.1.0` (`versionCode 2`), and added non-debuggable offline `beta` build type (`tz.vaaleo.studio`, `0.1.0-beta.1`).
-  - Release tooling & docs: `qa/sign_beta.sh`, `qa/release.sh`, updated `.github/workflows/checks.yml`, `docs/PLAY_STORE_LISTING.md`, updated `docs/RELEASE_EVIDENCE.md`, and `docs/OVERNIGHT_HANDOFF.md`.
-  - Signed & verified `vaaleo-0.1.0-beta.1-offline.apk` on physical Pixel 7 (`27141FDH2003RS`, Android 17 / API 37): fresh install, onboarding, manual garment entry, outfit studio, Wardrobe, Shop Check, Ask VaaLeo, Me, cold restart persistence, 0 crashes.
-  - Local Git history backup bundle created at `~/vaaleo-qa/vaaleo-backup-before-transfer.bundle` before any future GitHub transfer to `denare/vaaleo`.
-- **Verification**: Backend `21/21` + loopback smoke passed; Android JVM `34/34`, lint `0 errors / 2 warnings`, Pixel 7 instrumentation `14/14` + in-place upgrade + signed beta fresh-install walkthrough passed; `qa/verify.py` (187 paired EN/SW strings) & `qa/check_secrets.py` (0 hits) passed. See [docs/RELEASE_EVIDENCE.md](RELEASE_EVIDENCE.md) and [docs/OVERNIGHT_HANDOFF.md](OVERNIGHT_HANDOFF.md).
-- **Remaining owner-only gates**:
-  1. Complete Google Play upload signing (`tz.vaaleo` production AAB) with owner keystore before Play release.
-  2. Upgrade backend to Spring Boot `4.0` / Spring Framework `7.0.9` to clear the remaining 6 EOL Spring 6.2 CVEs before any public HTTPS deployment.
-  3. Approve & execute GitHub ownership transfer (`raphaelJ189/vaaleo` → `denare/vaaleo`) and resolve GitHub Actions account/billing `startup_failure`.
-  4. Conduct real-participant closed pilot, human-ear TalkBack audio pass, physical Android 10 (API 29) hardware check, and PDPA/Play legal review before public launch.
+  - Implemented TypeScript Cloudflare Workers gateway (`cloudflare-gateway/`) with SQLite-backed Durable Object `GatewayState` for persistent installation identities, single-use 90s Bearer tokens with replay protection, CGNAT-safe IP & per-installation/global quotas, 1-hour weather caching (24 built-in Tanzanian cities + Open-Meteo TZ geocoding), and optional privacy-preserving installation analytics (`POST /analytics/ping`, `DELETE /analytics/me`, private `GET /admin/analytics` & `GET /admin/dashboard`).
+  - Enforced Gemini Free Tier privacy boundary (`AI_DATA_TIER=free`): `/tag` and `/assistant` return `503` without calling Gemini so personal photos and private wardrobe records stay strictly on-device; sanitized non-PII `/intent` uses `gemini-3.5-flash-lite`.
+  - Preserved the Java Spring Boot `4.0.11` gateway (`backend/`) untouched (`21/21` tests + `qa/gateway_smoke.py` passing).
+  - Updated Android app (`0.1.0-beta.3`, `versionCode 4`): added optional opt-in installation analytics toggle & deletion control in `Me → Privacy and data`, paired EN/SW strings (`189` pairs), Open-Meteo CC BY 4.0 attribution, and `OnlinePrivacyTest` unit tests.
+  - Added Cloudflare Workers typecheck & Vitest suite to `.github/workflows/checks.yml`.
+  - Built, signed (`CN=VaaLeo Internal Beta`), and verified `vaaleo-0.1.0-beta.3-online.apk` (`SHA-256: 40dce5e4d14c88ed7b92ecd752e88d4852c126b590b83a098fe7d18d86753aa5`), upgraded physical Pixel 7 (`27141FDH2003RS`) in place from `v0.1.0-beta.2` → `v0.1.0-beta.3` with data preserved and 0 crashes.
+  - Updated `docs/API_CONTRACT.md`, `docs/DEPLOYMENT_GUIDE.md`, `docs/PRIVACY_COMPLIANCE.md`, `docs/RELEASE_EVIDENCE.md`, and `qa/cloudflare_smoke.py`.
+- **Verification**: Cloudflare `10/10` + `0` npm audit vulnerabilities + live HTTPS smoke test (all checks passed); Java backend `21/21` + loopback smoke passed; Android JVM `37/37`, lint `0 errors`, `qa/verify.py` (`189` paired strings), `qa/check_secrets.py` (`0` hits), Pixel 7 in-place upgrade passed. See [docs/RELEASE_EVIDENCE.md](RELEASE_EVIDENCE.md).
+- **Remaining manual / owner checks**:
+  1. Unlock Pixel 7 and do a quick interactive tap-through on `v0.1.0-beta.3` (toggle Smart helpers in `Me → Privacy and data`, fetch live Dar es Salaam/Dodoma weather on `Today`, verify airplane-mode offline fallback, and optionally toggle anonymous installation stats).
+  2. Complete Google Play upload signing (`tz.vaaleo` production AAB) and PDPA/Play legal review before any public Play Store launch.
+  3. Only if cloud photo tagging (`/tag`) or cloud assistant (`/assistant`) is desired later: link a billed Google Cloud project to Gemini (Paid Tier) and set `AI_DATA_TIER = "paid"` in `cloudflare-gateway/wrangler.toml`.

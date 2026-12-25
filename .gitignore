@@ -14,3 +14,7 @@ local.properties
 *.p12
 *.pem
 *.key
+**/node_modules/
+**/.wrangler/
+.dev.vars
+*.tsbuildinfo

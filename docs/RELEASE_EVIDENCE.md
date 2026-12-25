@@ -1,3 +1,30 @@
+# Zero-Cost Serverless Deployment & Online Beta Verification (`v0.1.0-beta.3`) · 2026-12-26
+
+Branch `feat/cloudflare-gateway-beta3` (branched from `origin/main` at `5139ff4`). Deploys the TypeScript Cloudflare Workers gateway (`cloudflare-gateway/`) with SQLite-backed Durable Objects (`GatewayState`) on the Cloudflare Workers Free plan (`$0/month`), live Open-Meteo weather (CC BY 4.0) with 1-hour SQLite caching, Gemini Free Tier (`gemini-3.5-flash-lite`) strictly bounded to non-sensitive `/intent` classification (`AI_DATA_TIER=free` blocks `/tag` and `/assistant` so photos and private wardrobe records stay on-device), and optional privacy-preserving installation analytics (`POST /analytics/ping`, `DELETE /analytics/me`, private `/admin/analytics` & `/admin/dashboard`).
+
+- **Live Cloudflare Workers URL**: `https://vaaleo-gateway.vaaleo-cloudflare-gateway.workers.dev`
+- **Deployed Worker Version ID**: `1ef5fefb-bf28-45a4-9df9-bc2817cdb822`
+- **Configured Worker Secrets**: `ADMIN_ANALYTICS_SECRET` (owner copy saved `chmod 600` at `~/.local/share/vaaleo-beta/admin-analytics-secret`), `GEMINI_API_KEY` (stored encrypted in Cloudflare Worker Secrets only).
+
+| Check | Result | Notes / Evidence |
+|---|---|---|
+| Cloudflare gateway typecheck & Vitest (`cd cloudflare-gateway && npm run typecheck && npm test`) | **10/10 passed** (exit 0) | Real SQLite (`node:sqlite`) persistence across restart, cryptographic `X-Installation` + `X-Installation-Key`, single-use Bearer replay protection, hourly/daily quotas, free-tier privacy boundaries, weather cache, analytics opt-in/deletion/retention, and private admin auth. |
+| Cloudflare `npm audit --audit-level=high` | **0 vulnerabilities** (exit 0) | Upgraded `vitest` to `5.1.2` to clear transitive `tinypool` CVEs. |
+| Live Cloudflare HTTPS smoke test (`python3 qa/cloudflare_smoke.py https://vaaleo-gateway.vaaleo-cloudflare-gateway.workers.dev`) | **All passed** (exit 0) | Verified `/health` (`ai: "gemini"`, `aiTier: "free"`, `weather: true`, `durableQuota: true`), live `/weather` for Dodoma (`20.1 °C`) & Dar es Salaam (`25.3 °C`) with Open-Meteo CC BY 4.0 attribution, invalid city redacted `400`, `/session` enrollment, live `gemini-3.5-flash-lite` `/intent` (`{"kind": 3}`), token replay `401`, wrong key `401`, free-tier `/assistant` blocked (`503`), `/analytics/ping`, `DELETE /analytics/me`, unauthenticated `/admin/analytics` `401`, and authenticated `/admin/analytics` + `/admin/dashboard` `200`. |
+| Java Spring Boot gateway preserved (`(cd backend && ./mvnw -B clean verify) && python3 qa/gateway_smoke.py`) | **21/21 + smoke passed** (exit 0) | Existing self-hosted Java backend untouched and passing. |
+| Android unit tests, lint & builds (`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleBeta :app:assembleRelease :app:bundleRelease`) | **37/37 passed** (exit 0) | Added `OnlinePrivacyTest` (3 tests) verifying analytics credential stripping in export, consent revocation cleanup, and Open-Meteo attribution. `lintDebug` passed (`0` errors). |
+| String parity & credential scan (`python3 qa/verify.py`, `python3 qa/check_secrets.py`) | **Passed** (exit 0) | `189` paired EN/SW strings; `0` credential hits across source and archives. |
+| Online-enabled `v0.1.0-beta.3` APK build & signing (`-PapiUrl=https://vaaleo-gateway.vaaleo-cloudflare-gateway.workers.dev`, `./qa/sign_beta.sh`) | **Passed** (exit 0) | Package `tz.vaaleo.studio`, `versionName=0.1.0-beta.3`, `versionCode=4`, RSA-3072 `CN=VaaLeo Internal Beta` (v3 scheme), `zipalign -c -P 16 4`, non-debuggable, no `CAMERA` or `READ_CALENDAR`. |
+| Physical Pixel 7 (`27141FDH2003RS`) in-place upgrade `beta.2` → `beta.3` | **Passed** (exit 0) | Upgraded `tz.vaaleo.studio` in place (`versionCode 3 → 4`, `firstInstallTime` preserved), launched `MainActivity` cleanly (`pid=21634`), `0` crashes in `logcat`. Interactive UI walkthrough on screen was not executed while the device remained lockscreen-locked. |
+
+## Verified artifact SHA-256 hashes (`v0.1.0-beta.3`)
+
+```text
+40dce5e4d14c88ed7b92ecd752e88d4852c126b590b83a098fe7d18d86753aa5  vaaleo-0.1.0-beta.3-online.apk  (signed internal beta, tz.vaaleo.studio, versionCode 4)
+```
+
+---
+
 # CI Operationalization & Production Deployment Verification · 2026-12-25
 
 Repository transferred to `denare/vaaleo` (**Private**, owner `denare`, contributor `raphaelJ189`). PR #15 merged into `main` (`2b16a7b`) preserving commit history; superseded Dependabot PRs #2, #3, #4, #5, #7 closed.

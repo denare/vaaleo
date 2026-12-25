@@ -80,6 +80,7 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  var code by rememberSaveable{mutableIntStateOf(0)}
  var city by remember{mutableStateOf(pref.getString("city","").orEmpty())}
  var online by remember{mutableStateOf(pref.getBoolean("online",false)&&BuildConfig.API.isNotEmpty())}
+ var analytics by remember{mutableStateOf(pref.getBoolean("analytics",false)&&BuildConfig.API.isNotEmpty())}
  var favorite by remember{mutableStateOf(pref.getString("favorite","").orEmpty())}
  var covered by remember{mutableStateOf(pref.getBoolean("covered",false))}
  var weather by remember{mutableStateOf<Weather?>(null)}
@@ -110,6 +111,11 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  if(result!=null&&city==requested&&online)weather=result.copy(city=requested)
  }
  }
+ LaunchedEffect(analytics,now/3600000){
+ if(analytics && BuildConfig.API.isNotEmpty()){
+ runCatching{sendAnalyticsPing(pref)}
+ }
+ }
  val freshWeather=current?.takeIf{it.fresh(now)}
  val learnedMap=remember(signals){signals.associate{it.key to it.score}}
  val rules=ContextRules(
@@ -135,6 +141,13 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  online=value
  pref.setCloudConsent(value)
  if(!value)weather=null
+ }
+ fun setAnalytics(value:Boolean){
+ analytics=value
+ pref.setAnalyticsConsent(value)
+ if(!value){
+ coroutine.launch{runCatching{deleteAnalyticsRecord(pref)}}
+ }
  }
  var requestedKind by rememberSaveable{mutableIntStateOf(-1)}
  fun addItem(){requestedKind=-1;sheet="add"}
@@ -219,7 +232,7 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  }
  }
  }
- composable("privacy"){Privacy(a,vm,online,::setOnline,::backToRoot)}
+ composable("privacy"){Privacy(a,vm,online,::setOnline,analytics,::setAnalytics,::backToRoot)}
  composable("history"){Column(Modifier.fillMaxSize()){History(vm,logs,items,::backToRoot)}}
  composable("reminder"){Page{Header(s(remind),::backToRoot);Reminder(a)}}
  composable("feedback"){Page{Header(s(feedbackTitle),::backToRoot);Hint(s(helpLabel));var message by rememberSaveable{mutableStateOf("")};Field(feedbackLabel,message){message=it}}}

@@ -68,8 +68,9 @@ import java.time.temporal.ChronoUnit
     if (deniedFlag) Text(s(denied))
 
 }
-@Composable fun Privacy(a:MainActivity,vm:Model,online:Boolean,setOnline:(Boolean)->Unit,backAction:()->Unit){
+@Composable fun Privacy(a:MainActivity,vm:Model,online:Boolean,setOnline:(Boolean)->Unit,analytics:Boolean,setAnalytics:(Boolean)->Unit,backAction:()->Unit){
  val prefs=a.prefs()
+ val scope=rememberCoroutineScope()
  var confirm by rememberSaveable{mutableStateOf(false)}
  var auto by remember{mutableStateOf(prefs.getBoolean("autoPhoto",false))}
  Page{
@@ -81,6 +82,9 @@ import java.time.temporal.ChronoUnit
  Hint(s(autoNotice))
  CheckRow(autoPhoto,auto){auto=it;prefs.edit{putBoolean("autoPhoto",it)}}
  }
+ DividerLine()
+ Hint(s(analyticsNotice))
+ CheckRow(analyticsOpt,analytics){setAnalytics(it)}
  DividerLine()
  }
  Text(s(privacy))
@@ -121,10 +125,13 @@ import java.time.temporal.ChronoUnit
  SettingsRow(s(resetLabel),danger=true){confirm=true}
  }
  if(confirm)Confirm(s(deleteAllAsk),s(confirmDelete),{confirm=false}){
+ scope.launch{
+ runCatching{withTimeout(2000){deleteAnalyticsRecord(prefs)}}
  prefs.edit{putInt("hour",-1)}
  a.schedule()
  Photos.evictAll()
  a.getSystemService(android.app.ActivityManager::class.java).clearApplicationUserData()
+ }
  }
 }
 @Composable fun ColumnScope.History(vm:Model,logs:List<Record>,items:List<Piece>,backAction:()->Unit){

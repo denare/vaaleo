@@ -125,7 +125,9 @@
     <string name="failedOnline">Couldn’t recognize this item. Choose the type below.</string>
     <string name="autoPhoto">Recognize new photos</string>
     <string name="autoNotice">Each new clothing photo will be sent online automatically to suggest a type. Use only photos of clothing. You can turn this off in Privacy.</string>
-    <string name="onlineNotice">Weather checks send your city. When you ask for advice, we send your question, outfit context and up to 80 available garments’ IDs, names and basic details to the AI service. Photos need separate permission. Avoid personal details. You can turn this off anytime.</string>
+    <string name="onlineNotice">Weather checks send your city using Open-Meteo (CC BY 4.0). Permitted online helpers fall back to your device when unavailable or restricted. Avoid personal details. You can turn this off anytime.</string>
+    <string name="analyticsOpt">Share anonymous installation stats</string>
+    <string name="analyticsNotice">Optional. Counts active app installations (not unique people) and app version only. No wardrobe items, photos, questions or GPS are collected. Turning this off deletes your installation record.</string>
     <string name="assistantFallback">Online help is unavailable. This answer uses your device.</string>
     <string name="allow">Allow</string>
     <string name="stale">Last updated</string>

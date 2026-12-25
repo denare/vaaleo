@@ -135,7 +135,7 @@ suspend fun forecast(city: String): Weather {
         .also { require(it.fresh() && it.temp in -30.0..60.0) }
 }
 
-private val exportKeys = setOf("lang", "city", "budget", "favorite", "covered", "dark", "hour", "online", "autoPhoto")
+private val exportKeys = setOf("lang", "city", "budget", "favorite", "covered", "dark", "hour", "online", "autoPhoto", "analytics")
 
 internal fun android.content.SharedPreferences.exportSettings() = all.filterKeys { it in exportKeys }
 
@@ -147,6 +147,103 @@ internal fun android.content.SharedPreferences.setCloudConsent(enabled: Boolean)
             remove("installation_key")
             remove("autoPhoto")
         }
+    }
+}
+
+internal fun android.content.SharedPreferences.setAnalyticsConsent(enabled: Boolean) = synchronized(this) {
+    edit {
+        putBoolean("analytics", enabled)
+        if (!enabled) {
+            remove("analytics_last_day")
+        }
+    }
+}
+
+internal fun android.content.SharedPreferences.clearAnalyticsCredentials() = synchronized(this) {
+    edit {
+        putBoolean("analytics", false)
+        remove("analytics_id")
+        remove("analytics_key")
+        remove("analytics_last_day")
+    }
+}
+
+suspend fun sendAnalyticsPing(prefs: android.content.SharedPreferences) {
+    if (BuildConfig.API.isEmpty() || !prefs.getBoolean("analytics", false)) return
+    val today = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString()
+    if (prefs.getString("analytics_last_day", "") == today) return
+    val (installId, existingKey) = synchronized(prefs) {
+        val id = prefs.getString("analytics_id", "").orEmpty().ifBlank {
+            java.util.UUID.randomUUID().toString().also {
+                prefs.edit { putString("analytics_id", it) }
+            }
+        }
+        id to prefs.getString("analytics_key", "").orEmpty()
+    }
+    val payload = JSONObject()
+        .put("installId", installId)
+        .put("appVersion", BuildConfig.VERSION_NAME)
+        .toString()
+    withContext(Dispatchers.IO) {
+        require(
+            BuildConfig.API.startsWith("https://") ||
+                (BuildConfig.DEBUG && BuildConfig.API == "http://127.0.0.1:18647")
+        )
+        val con = URI(BuildConfig.API + "/analytics/ping").toURL().openConnection() as HttpURLConnection
+        try {
+            con.connectTimeout = 5000
+            con.readTimeout = 10000
+            con.instanceFollowRedirects = false
+            con.doOutput = true
+            con.setRequestProperty("Content-Type", "application/json;charset=UTF-8")
+            if (existingKey.isNotEmpty()) con.setRequestProperty("X-Analytics-Key", existingKey)
+            ensureActive()
+            if (!prefs.getBoolean("analytics", false)) return@withContext
+            con.outputStream.use { it.write(payload.toByteArray()) }
+            check(con.responseCode == 200)
+            val data = JSONObject(con.inputStream.bufferedReader().use { it.readText() })
+            val newKey = data.optString("key", "")
+            synchronized(prefs) {
+                if (prefs.getBoolean("analytics", false)) {
+                    prefs.edit {
+                        putString("analytics_last_day", today)
+                        if (newKey.isNotEmpty()) putString("analytics_key", newKey)
+                    }
+                }
+            }
+        } finally {
+            con.disconnect()
+        }
+    }
+}
+
+suspend fun deleteAnalyticsRecord(prefs: android.content.SharedPreferences) {
+    val (installId, key) = synchronized(prefs) {
+        prefs.getString("analytics_id", "").orEmpty() to prefs.getString("analytics_key", "").orEmpty()
+    }
+    try {
+        if (BuildConfig.API.isNotEmpty() && installId.isNotEmpty() && key.isNotEmpty()) {
+            withContext(Dispatchers.IO) {
+                require(
+                    BuildConfig.API.startsWith("https://") ||
+                        (BuildConfig.DEBUG && BuildConfig.API == "http://127.0.0.1:18647")
+                )
+                val con = URI(BuildConfig.API + "/analytics/me").toURL().openConnection() as HttpURLConnection
+                try {
+                    con.requestMethod = "DELETE"
+                    con.connectTimeout = 5000
+                    con.readTimeout = 10000
+                    con.instanceFollowRedirects = false
+                    con.setRequestProperty("X-Analytics-Id", installId)
+                    con.setRequestProperty("X-Analytics-Key", key)
+                    con.responseCode
+                } finally {
+                    con.disconnect()
+                }
+            }
+        }
+    } finally {
+        prefs.clearAnalyticsCredentials()
     }
 }
 

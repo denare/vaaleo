@@ -1,0 +1,27 @@
+name = "vaaleo-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-03-01"
+workers_dev = true
+
+[vars]
+AI_ENABLED = "true"
+AI_DATA_TIER = "free"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+AI_HOURLY_CAP = "30"
+AI_DAILY_CAP = "150"
+WEATHER_ENABLED = "true"
+WEATHER_HOURLY_CAP = "120"
+IP_HOURLY_CAP = "180"
+IP_UNAUTH_HOURLY_CAP = "40"
+IP_ENROLL_HOURLY_CAP = "12"
+INSTALL_HOURLY_CAP = "8"
+INSTALL_DAILY_CAP = "24"
+ANALYTICS_RETENTION_DAYS = "30"
+
+[[durable_objects.bindings]]
+name = "GATEWAY_STATE"
+class_name = "GatewayState"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GatewayState"]
