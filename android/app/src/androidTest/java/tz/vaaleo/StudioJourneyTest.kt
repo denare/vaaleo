@@ -82,7 +82,9 @@ class StudioJourneyTest {
             ready("Save clothing")
             ready("Shoes")
             ui.onAllNodes(hasSetTextAction())[0].performTextReplacement("Studio sandals")
-            ui.onNodeWithText("Save clothing").performClick()
+            // The keyboard may still be animating over the bottom button; use its accessible click action.
+            ui.onNodeWithText("Save clothing").assertIsEnabled()
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             ready("Wear this")
             ready("Studio sandals")
             runBlocking { vm.dao.save(robe) }
