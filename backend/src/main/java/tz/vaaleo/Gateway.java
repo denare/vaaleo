@@ -1,6 +1,6 @@
 package tz.vaaleo;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
@@ -174,7 +174,7 @@ public class Gateway {
    String raw = read(req, 12000);
    JsonNode payload;
    try { payload = json.readTree(raw); } catch (Exception e) { throw new Denied(400); }
-   if (!payload.isObject() || Providers.cleanText(payload.path("message").asText(""), 300).isEmpty()) throw new Denied(400);
+   if (!payload.isObject() || Providers.cleanText(payload.path("message").asString(""), 300).isEmpty()) throw new Denied(400);
    reserve();
    return providers.assist(payload);
   } finally { slots.release(); }

@@ -1,6 +1,6 @@
 package tz.vaaleo;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
@@ -250,7 +250,7 @@ class QuotaStore {
    } catch (AtomicMoveNotSupportedException e) {
     Files.move(tmp, statePath, StandardCopyOption.REPLACE_EXISTING);
    }
-  } catch (IOException e) {
+  } catch (Exception e) {
    LoggerFactory.getLogger(QuotaStore.class).warn("quota_state_persist_failed");
    throw new Gateway.Denied(503);
   }
