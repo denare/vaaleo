@@ -112,7 +112,7 @@ private fun Track(label: String, choices: List<Piece>, piece: Piece, height: Dp,
                     scaleX = 1f - distance * .08f
                     scaleY = scaleX
                     alpha = 1f - distance * .48f
-                }, describe = false)
+                }, caption = active, describe = false)
             }
             Text(label, Modifier.widthIn(max = maxWidth - 50.dp).padding(start = 12.dp, top = 8.dp).background(palette.surfaceVariant, corner)
                 .padding(2.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = bold)
