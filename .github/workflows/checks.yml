@@ -60,7 +60,7 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: verification-reports
@@ -102,7 +102,7 @@ jobs:
           profile: pixel_6
           script: cd android && ./gradlew -PstudioQA connectedDebugAndroidTest --no-daemon
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: device-reports-${{ matrix.api }}
