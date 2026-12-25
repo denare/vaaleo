@@ -34,6 +34,7 @@
 
 **Known defects & blockers**
 
+- **Remote GitHub Actions CI**: Workflow triggered on `push` to `main` ([run `51799165078`](https://github.com/raphaelJ189/vaaleo/actions/runs/51799165078)), but concluded with `startup_failure` (`0` jobs started). GitHub's own `Dependabot Updates` runs (`51671797677`, `51671797696`, `51671797729`) also failed with `startup_failure` before this push, indicating an account/billing-level GitHub Actions runner restriction on this private repo. Owner must check GitHub Account Billing / Actions settings and re-run the workflow.
 - **Remaining hardware checks**: Physical Android 10 (API 29) device verification and manual human-ear TalkBack audio walkthrough (not available on attached hardware).
 - **Production launch blockers**: Gemini API Paid Tier upgrade, Open-Meteo commercial terms, owner upload keystore, private HTTPS staging host, and Play Data Safety / Tanzania PDPA legal review.
 
