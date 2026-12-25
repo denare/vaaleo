@@ -1,3 +1,37 @@
+# Release Readiness & Beta Verification (`v0.1.0-beta.1`) · 2026-12-25
+
+Branch `release/production-readiness`, worktree `/home/raphael/.t3/projects/vaaleo-release`, based on `design/v2` (`1ad8ec2`, which already includes all `main` commits through `3bf85a7`). Ubuntu x86_64, OpenJDK 21.0.13.1, Gradle 9.6.0, Maven wrapper, Docker Compose, Trivy, Android SDK compile/target 37 (`minSdk 29`), physical Pixel 7 (`27141FDH2003RS`, Android 17 / API 37). Only the isolated `tz.vaaleo.studio` package was installed/modified on the Pixel 7; `tz.vaaleo` was untouched.
+
+## Verification commands & results
+
+| Check | Result | Notes / Evidence |
+|---|---|---|
+| Backend unit, durability & fail-closed tests (`(cd backend && ./mvnw -B clean verify)`) | **21/21 passed** (exit 0) | Includes quota storage fault fail-closed, bounded provider response bodies/latency, durable restart, CGNAT fairness, and installation key hijack rejection. Patched `backend/pom.xml` to Spring Boot `3.5.16`, Tomcat `10.1.63`, Jackson `2.22.4`. |
+| Packaged gateway loopback smoke test (`python3 qa/gateway_smoke.py`) | **Passed** (exit 0) | Verified `/health`, disabled providers (`503`), redacted error payloads (`trace` + `error` only), persistent quota counter across restart, and graceful Tomcat shutdown. |
+| Docker Compose validation (`docker compose -f infra/compose.yaml config -q`) | **Passed** (exit 0) | Validated read-only rootfs and `quota_data:/data` mount. |
+| Android JVM unit & evaluation tests (`:app:testDebugUnitTest`) | **34/34 passed** (exit 0) | `EngineTest` (17), `EngineEvaluationTest` (12), `StudioTest` (5); 0 skipped, 0 failures. |
+| Android Lint (`:app:lintDebug`) | **0 errors, 2 warnings** (exit 0) | `android/app/build/reports/lint-results-debug.txt` (library lint API compatibility + `AppBundleLocaleChanges`). |
+| Full Android build (`:app:assembleDebug :app:assembleDebugAndroidTest :app:assembleBeta :app:assembleRelease :app:bundleRelease`) | **Passed** (exit 0) | Produced `app-beta-unsigned.apk` (`tz.vaaleo.studio`, `0.1.0-beta.1`, `versionCode 2`, non-debuggable, `BuildConfig.API=""`, `CALENDAR=false`) and unsigned `app-release.aab` (`tz.vaaleo`, `0.1.0`, `versionCode 2`). |
+| Physical Pixel 7 instrumentation (`JourneyTest`, `PrivacyTest`, `StudioJourneyTest`) | **14/14 passed** in `36.912s` (exit 0) | Includes credential-free export check, wear-learning deduplication, EXIF rotation, 500-item photo-backed wardrobe scrolling (`2` licensed JPEGs, `TOTAL PSS 218 MB`), and assistant IME/semantics checks. |
+| In-place upgrade safety on Pixel 7 (`tz.vaaleo.studio` `0.1` → `release/production-readiness`) | **Passed** (exit 0) | Preserved `Piece`, `Plan`, `PreferenceSignal`, `Record`, installation identity, reminder hour, and image across upgrade. |
+| Signed beta APK verification (`./qa/sign_beta.sh`) | **Passed** (exit 0) | RSA-3072 internal beta key (`CN=VaaLeo Internal Beta`), `apksigner verify` (v3 scheme) passed, `zipalign -c -P 16 4` passed, manifest verified non-debuggable with no `CAMERA` or `READ_CALENDAR`. |
+| Signed beta APK fresh install & end-to-end walkthrough on Pixel 7 | **Passed** (exit 0) | Fresh install (`0` preloaded test items), cold start `698 ms`, onboarding (`English`), manual Top/Bottom/Shoes creation, `Today` studio + honest offline explanation (`Weather not checked`), `Wardrobe`, `Check`, `Ask VaaLeo`, `Me`, cold restart (`299 ms`) preserving all data, `0` crashes in `logcat`. Real screenshots captured locally. |
+| String parity & archive check (`python3 qa/verify.py`) | **Passed** (exit 0) | 187 paired EN/SW strings; all choice counts match. |
+| Secret scan (`python3 qa/check_secrets.py`) | **0 hits** (exit 0) | Source and first-level archives clean. |
+| Trivy filesystem scan (`vuln,secret,misconfig`, `HIGH,CRITICAL`) | **0 secrets, 0 misconfigs; 6 remaining CVEs in `backend/pom.xml`** | Reduced from 33 to 6 HIGH/CRITICAL CVEs by updating to Spring Boot `3.5.16`, Tomcat `10.1.63`, Jackson `2.22.4`. Remaining 6 CVEs (`CVE-2026-59414`, `CVE-2026-59282`, `CVE-2026-47889`, `CVE-2026-47884`, `CVE-2026-47890`, `CVE-2026-59313`) require a major Spring Boot `4.0` / Spring Framework `7.0.9` upgrade; intentionally deferred while `v0.1.0-beta.1` is offline-only and backend is not publicly hosted. |
+| Remote GitHub Actions CI | **Blocked by account/billing `startup_failure`** | Repo Actions enabled (`allowed_actions: all`), yet all push runs and GitHub's own Dependabot runs fail in `0s–2s` with `startup_failure`. Local equivalent pipeline codified in `qa/release.sh` and `.github/workflows/checks.yml` updated with API 29+35 matrix, gateway smoke test, and artifact uploads. |
+
+## Verified artifact SHA-256 hashes (`v0.1.0-beta.1`)
+
+```text
+66c23388f8682d0f5e36771814920bcba1395f242af383f871aa427c838224ec  vaaleo-0.1.0-beta.1-offline.apk  (signed internal beta, tz.vaaleo.studio)
+f465d53e776638abdabd022a4f382247d55c5741e5509422d59d8f42a5e272a3  vaaleo-0.1.0-release-unsigned.aab (unsigned production AAB, tz.vaaleo)
+8db661f6d1b1d8cc0a72aa617291ce0433533d65559a800ca3d7579f9dc4200c  android/app/build/outputs/apk/debug/app-debug.apk
+243eab22d278b720def42983a83083d5ca073caddcbc90cbf7786dab35bd0519  backend/target/gateway-0.1.jar
+```
+
+---
+
 # Design V2 · local acceptance · 2026-12-25
 
 Branch `design/v2`, base `3bf85a7`, app revision `e714d17`. Ubuntu x86_64, OpenJDK 21.0.13.1, Gradle 9.6.0, compile/target 37, minimum 29. Pixel 7, Android 17 API 37. Only the isolated `tz.vaaleo.studio` debug profile was used. Local build outputs and photos excluded from Git.
