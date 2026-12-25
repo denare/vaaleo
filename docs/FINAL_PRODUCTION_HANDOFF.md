@@ -1,10 +1,10 @@
 # VaaLeo — Final Production Completion Handoff (`v0.1.0-beta.2`)
 
 - **Date**: 2026-12-25 (EAT)
-- **Branch**: `release/production-readiness` (worktree `/home/raphael/.t3/projects/vaaleo-release`)
+- **Branch**: `main` (`2cc186e`, all local worktrees synced)
 - **Repository**: `https://github.com/denare/vaaleo` (**Private**, owner `denare`, contributor `raphaelJ189`)
-- **Main Branch CI (`2b16a7b`)**: **Passing (3/3 jobs)** — https://github.com/denare/vaaleo/actions/runs/51840049056 (includes API 29 & API 35 emulator instrumentation + Trivy `v0.36.0`)
-- **Private Pre-Release (`v0.1.0-beta.2`)**: https://github.com/denare/vaaleo/releases/tag/v0.1.0-beta.2
+- **Main Branch CI (`2cc186e`, post-PR #16 merge)**: **Passing (3/3 jobs)** — https://github.com/denare/vaaleo/actions/runs/51843043141 (`Backend, Android, QA & Security`, `Android Instrumentation (API 29)`, `Android Instrumentation (API 35)`)
+- **Active Private Pre-Release (`v0.1.0-beta.2`, offline beta kept available until online beta is verified)**: https://github.com/denare/vaaleo/releases/tag/v0.1.0-beta.2
 - **Direct Beta.2 APK Download**: https://github.com/denare/vaaleo/releases/download/v0.1.0-beta.2/vaaleo-0.1.0-beta.2-offline.apk
 - **Deployment Runbook**: [docs/DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)
 
@@ -50,14 +50,14 @@
 
 ## 3. Release Artifacts & Download Links (`v0.1.0-beta.2`)
 
-- **Private Pre-Release Page**: https://github.com/raphaelJ189/vaaleo/releases/tag/v0.1.0-beta.2
-- **Signed Beta.2 APK**: https://github.com/raphaelJ189/vaaleo/releases/download/v0.1.0-beta.2/vaaleo-0.1.0-beta.2-offline.apk
+- **Private Pre-Release Page**: https://github.com/denare/vaaleo/releases/tag/v0.1.0-beta.2
+- **Signed Beta.2 APK**: https://github.com/denare/vaaleo/releases/download/v0.1.0-beta.2/vaaleo-0.1.0-beta.2-offline.apk
   - Local: `/home/raphael/vaaleo-qa/release-v0.1.0-beta.2/vaaleo-0.1.0-beta.2-offline.apk`
   - SHA-256: `1dd09e646e3debca8dbbb6cb06fb49b36a4df95c70c18befcbd57b094ae92b42`
-- **Unsigned Production AAB (`tz.vaaleo`, `versionCode 3`)**: https://github.com/raphaelJ189/vaaleo/releases/download/v0.1.0-beta.2/vaaleo-0.1.0-release-unsigned.aab
+- **Unsigned Production AAB (`tz.vaaleo`, `versionCode 3`)**: https://github.com/denare/vaaleo/releases/download/v0.1.0-beta.2/vaaleo-0.1.0-release-unsigned.aab
   - Local: `/home/raphael/vaaleo-qa/release-v0.1.0-beta.2/vaaleo-0.1.0-release-unsigned.aab`
   - SHA-256: `78137816b5ba1b1975bcbc4a524c6887fbb767429e21f5bc20cf073ac1712053`
-- **Checksums**: https://github.com/raphaelJ189/vaaleo/releases/download/v0.1.0-beta.2/SHA256SUMS.txt
+- **Checksums**: https://github.com/denare/vaaleo/releases/download/v0.1.0-beta.2/SHA256SUMS.txt
 - **Compact `320dp` + Large-Font Screenshots**: `/home/raphael/vaaleo-qa/release-v0.1.0-beta.2/screenshots/` (`01-compact-320dp-largefont-today.png`, `02-compact-320dp-largefont-wardrobe.png`)
 - **Pre-Transfer Local Git Backup**: `/home/raphael/vaaleo-qa/vaaleo-backup-before-transfer.bundle`
 
@@ -67,7 +67,7 @@
 
 - **Backend deployment status**: Packaged (`backend/target/gateway-0.1.jar`, Spring Boot `4.0.11`, `0` HIGH/CRITICAL CVEs), Docker image locally built and verified with `--read-only --tmpfs /tmp --cap-drop ALL -m 512m` + named `/data` volume persistence + graceful shutdown, and production TLS overlay (`infra/compose.yaml` + `infra/compose.prod.yaml` + `infra/Caddyfile`) validated. Full low-cost VPS runbook documented in [docs/DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md). **Not deployed publicly** without owner hosting/provider authorization.
 - **Repository ownership status**: Transfer complete — now private under `denare/vaaleo` (owner `denare`, contributor `raphaelJ189`). All local worktree remotes updated and synced.
-- **GitHub Actions status**: **Fully operational and passing on `main`** ([run 51840049056](https://github.com/denare/vaaleo/actions/runs/51840049056) — `Backend, Android, QA & Security`, `Android Instrumentation (API 29)`, and `Android Instrumentation (API 35)` all green). Superseded Dependabot PRs #2, #3, #4, #5, #7 closed; remaining PRs #6, #8–#14 reviewed and deferred (note: #10 and #11 must be combined to keep `room-runtime` and `room-compiler` versions aligned).
+- **GitHub Actions status**: **Fully operational and passing on `main`** — PR #16 merged at `2cc186e`, [run 51843043141](https://github.com/denare/vaaleo/actions/runs/51843043141) passed 3/3 jobs (`Backend, Android, QA & Security`, `Android Instrumentation (API 29)`, `Android Instrumentation (API 35)`). Prior post-PR #15 run [51840049056](https://github.com/denare/vaaleo/actions/runs/51840049056) also passed 3/3. Superseded Dependabot PRs #2, #3, #4, #5, #7 closed; remaining PRs #6, #8–#14 reviewed and deferred (note: #10 and #11 must be combined to keep `room-runtime` and `room-compiler` versions aligned).
 
 ---
 
