@@ -4,6 +4,7 @@ import androidx.core.content.edit
 import java.net.HttpURLConnection
 import java.net.URI
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -86,6 +87,7 @@ private suspend fun request(
     installation: String = "",
     installationKey: String = "",
     contentType: String = "text/plain;charset=UTF-8",
+    consent: android.content.SharedPreferences? = null,
 ) =
     withContext(Dispatchers.IO) {
         require(
@@ -104,6 +106,11 @@ private suspend fun request(
             if (route == "/session" && installationKey.isNotEmpty())
                 con.setRequestProperty("X-Installation-Key", installationKey)
             if (token.isNotEmpty()) con.setRequestProperty("Authorization", "Bearer " + token)
+            ensureActive()
+            if (token.isNotEmpty()) {
+                check(consent != null && consent.getBoolean("online", false) &&
+                    consent.getString("installation", "") == installation)
+            }
             con.outputStream.use { it.write(body.toByteArray()) }
             check(con.responseCode == 200)
             JSONObject(con.inputStream.bufferedReader().use { it.readText() })
@@ -128,7 +135,24 @@ suspend fun forecast(city: String): Weather {
         .also { require(it.fresh() && it.temp in -30.0..60.0) }
 }
 
-private suspend fun acquireToken(prefs: android.content.SharedPreferences): Pair<String, String> {
+private val exportKeys = setOf("lang", "city", "budget", "favorite", "covered", "dark", "hour", "online", "autoPhoto")
+
+internal fun android.content.SharedPreferences.exportSettings() = all.filterKeys { it in exportKeys }
+
+internal fun android.content.SharedPreferences.setCloudConsent(enabled: Boolean) = synchronized(this) {
+    edit {
+        putBoolean("online", enabled)
+        if (!enabled) {
+            remove("installation")
+            remove("installation_key")
+            remove("autoPhoto")
+        }
+    }
+}
+
+private val enrollment = kotlinx.coroutines.sync.Mutex()
+
+private suspend fun acquireToken(prefs: android.content.SharedPreferences): Pair<String, String> = enrollment.withLock {
     require(prefs.getBoolean("online", false))
     val session =
         request(
@@ -137,14 +161,16 @@ private suspend fun acquireToken(prefs: android.content.SharedPreferences): Pair
             installation = prefs.getString("installation", "").orEmpty(),
             installationKey = prefs.getString("installation_key", "").orEmpty(),
         )
-    check(prefs.getBoolean("online", false))
     val installation = session.getString("installation")
     val secret = session.optString("secret", "")
-    prefs.edit {
-        putString("installation", installation)
-        if (secret.isNotEmpty()) putString("installation_key", secret)
+    synchronized(prefs) {
+        check(prefs.getBoolean("online", false))
+        prefs.edit {
+            putString("installation", installation)
+            if (secret.isNotEmpty()) putString("installation_key", secret)
+        }
     }
-    return session.getString("token") to installation
+    session.getString("token") to installation
 }
 
 suspend fun recognizeGarment(
@@ -153,7 +179,7 @@ suspend fun recognizeGarment(
 ): TagSuggestion {
     require(base64Jpeg.isNotBlank())
     val (token, installation) = acquireToken(prefs)
-    val data = request("/tag", base64Jpeg, token, installation = installation)
+    val data = request("/tag", base64Jpeg, token, installation = installation, consent = prefs)
     return TagSuggestion(
         kind = data.optInt("kind", 9),
         name = data.optString("name", ""),
@@ -208,6 +234,7 @@ suspend fun askAssistantRemote(
             token,
             installation = installation,
             contentType = "application/json;charset=UTF-8",
+            consent = prefs,
         )
     val args = data.optJSONObject("args") ?: JSONObject()
     val excludes = mutableListOf<String>()
@@ -232,6 +259,6 @@ suspend fun infer(input: String, image: Boolean, prefs: android.content.SharedPr
     else {
         require(input.isNotBlank())
         val (token, installation) = acquireToken(prefs)
-        request("/intent", input, token, installation = installation).getInt("kind")
+        request("/intent", input, token, installation = installation, consent = prefs).getInt("kind")
     }
 }

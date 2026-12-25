@@ -37,6 +37,8 @@ class MainActivity : ComponentActivity(){
  private val vm by viewModels<Model>()
  override fun onCreate(savedInstanceState:Bundle?){
  super.onCreate(savedInstanceState)
+ // Repair older opt-outs that left the installation credential behind.
+ if(!prefs().getBoolean("online",false) && prefs().contains("installation_key")) prefs().setCloudConsent(false)
  val bars=SystemBarStyle.auto(0,0){prefs().getBoolean("dark",resources.configuration.uiMode and 0x30 == 0x20)}
  enableEdgeToEdge(bars,bars)
  setContent{
@@ -131,7 +133,7 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  fun lang(value:String){pref.edit{putString("lang",value)};a.recreate()}
  fun setOnline(value:Boolean){
  online=value
- pref.edit{putBoolean("online",value);if(!value){remove("installation");remove("autoPhoto")}}
+ pref.setCloudConsent(value)
  if(!value)weather=null
  }
  var requestedKind by rememberSaveable{mutableIntStateOf(-1)}

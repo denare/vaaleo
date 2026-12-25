@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.semantics.*
 import androidx.core.content.edit
 import java.time.*
 import kotlinx.coroutines.*
@@ -262,6 +263,8 @@ private data class Preview(
  var matchedIds by rememberSaveable{mutableStateOf(listOf<String>())}
  var preview by rememberSaveable{mutableStateOf<Preview?>(null)}
  var pending by remember{mutableStateOf(false)}
+ var requestJob by remember{mutableStateOf<Job?>(null)}
+ var offlineFallback by rememberSaveable{mutableStateOf(false)}
  val prompts=words(R.string.prompts)
  val wordsForWedding=words(events)[3]
  val gapsPrompt=s(insights)
@@ -269,12 +272,15 @@ private data class Preview(
  if(pending||text.isBlank())return
  focus.clearFocus()
  sent=text.trim();query="";replyText="";matchedIds=emptyList();preview=null;pending=true
- coroutine.launch{
+ offlineFallback=false
+ requestJob=coroutine.launch{
  try{
- val remote=if(BuildConfig.API.isNotEmpty()&&prefs.getBoolean("online",false)){
+ val useCloud=BuildConfig.API.isNotEmpty()&&prefs.getBoolean("online",false)
+ val remote=if(useCloud){
  runCatching{askAssistantRemote(sent,if(swahili)"sw" else "en",items,rules.occasion,weatherSummary,prefs)}.getOrNull()
  }else null
  ensureActive()
+ offlineFallback=useCloud && remote==null
  val plan=if(remote!=null&&remote.tool!="none")remote else AssistantEngine.detectLocalPlan(sent,items)
  val outcome=withContext(Dispatchers.Default){
  AssistantEngine.execute(plan,look,items,rules,logs,session.pins.toSet(),swahili)
@@ -289,11 +295,16 @@ private data class Preview(
  }
  Header(s(local),backAction)
  val scroll=rememberScrollState()
- LaunchedEffect(replyText,pending){scroll.animateScrollTo(scroll.maxValue)}
+ LaunchedEffect(sent,replyText){scroll.scrollTo(0)}
  Column(Modifier.weight(1f).verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(12.dp)){
  if(sent.isNotBlank())Text(sent,Modifier.align(Alignment.End).background(palette.primaryContainer,corner).padding(14.dp))
- if(pending)LinearProgressIndicator(Modifier.fillMaxWidth())
- else if(replyText.isNotBlank())Text(replyText)
+ if(pending){
+ LinearProgressIndicator(Modifier.fillMaxWidth())
+ TextButton({requestJob?.cancel()}){Text(s(cancelLabel))}
+ }else if(replyText.isNotBlank()){
+ if(offlineFallback)Hint(s(assistantFallback))
+ Text(replyText,Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+ }
  else if(sent.isNotBlank())Action(s(retry)){sendQuery(sent)}
  if(matchedIds.isNotEmpty()){
  val found=items.filter{it.id in matchedIds}

@@ -75,6 +75,9 @@ fun Context.compress(uri: Uri): String {
     file.parentFile?.mkdirs()
     try {
         file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 82, it)) }
+    } catch (failure: Exception) {
+        file.delete()
+        throw failure
     } finally {
         bitmap.recycle()
     }

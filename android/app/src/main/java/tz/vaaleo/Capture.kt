@@ -142,7 +142,11 @@ import androidx.compose.ui.semantics.*
  sourceOpen=false
  runCatching{
  when(which){
- "camera"->camera.launch(FileProvider.getUriForFile(a,a.packageName+".files",a.camera()))
+ "camera"->{
+ val input=a.camera()
+ check(!input.exists() || input.delete())
+ camera.launch(FileProvider.getUriForFile(a,a.packageName+".files",input))
+ }
  "gallery"->picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
  else->{remove();p=p.copy(photo="");notice=0}
  }

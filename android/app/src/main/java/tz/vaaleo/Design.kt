@@ -168,7 +168,7 @@ internal object Photos: LruCache<String,android.graphics.Bitmap>(12*1024*1024){
  val image by produceState(Photos.get(cacheKey)){
  if(value==null&&p.photo.isNotEmpty()){
  value=withContext(Dispatchers.IO){
- BitmapFactory.decodeFile(context.photo(p.photo).path,BitmapFactory.Options().apply{inSampleSize=sample})?.also{ensureActive();Photos.put(cacheKey,it)}
+ context.photo(p.photo).takeIf{it.isFile}?.let{file->BitmapFactory.decodeFile(file.path,BitmapFactory.Options().apply{inSampleSize=sample})}?.also{ensureActive();Photos.put(cacheKey,it)}
  }
  }
  }

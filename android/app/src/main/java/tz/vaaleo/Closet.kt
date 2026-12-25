@@ -104,7 +104,7 @@ abstract class Closet {
     @Upsert abstract suspend fun save(p: Plan)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    protected abstract suspend fun insertLog(r: Record)
+    protected abstract suspend fun insertLog(r: Record): Long
 
     @Query("SELECT * FROM Piece WHERE id IN (:ids) AND status = 0")
     protected abstract suspend fun available(ids: List<String>): List<Piece>
@@ -113,9 +113,10 @@ abstract class Closet {
     @Transaction
     open suspend fun log(r: Record) {
         val ids = r.ids.split(",")
-        require(ids.size in 1..5 && available(ids).size == ids.size)
-        insertLog(r)
+        require(ids.size in 1..5 && ids.none { it.isBlank() })
         val matched = available(ids)
+        require(matched.size == ids.size)
+        if (insertLog(r) == -1L) return
         val delta = if (r.worn) 1 else -1
         for (p in matched) {
             val c = p.color.trim().lowercase()

@@ -109,7 +109,7 @@ import java.time.temporal.ChronoUnit
                             }
                             data.put(name, rows)
                         }
-                        data.put("settings", org.json.JSONObject(prefs.all - "installation"))
+                        data.put("settings", org.json.JSONObject(prefs.exportSettings()))
                         checkNotNull(a.contentResolver.openOutputStream(uri)).bufferedWriter().use {
                             it.write(data.toString())
                         }
