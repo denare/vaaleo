@@ -159,7 +159,7 @@ internal object Photos: LruCache<String,android.graphics.Bitmap>(12*1024*1024){
  override fun sizeOf(key:String,value:android.graphics.Bitmap)=value.allocationByteCount
  fun forget(name:String){remove("1:$name");remove("2:$name")}
 }
-@Composable fun Photo(p:Piece,modifier:Modifier,large:Boolean=false,caption:Boolean=true,click:(()->Unit)?=null){
+@Composable fun Photo(p:Piece,modifier:Modifier,large:Boolean=false,caption:Boolean=true,describe:Boolean=true,click:(()->Unit)?=null){
  val context=LocalContext.current
  val sample=if(large)1 else 2
  val cacheKey="$sample:"+p.photo
@@ -172,7 +172,7 @@ internal object Photos: LruCache<String,android.graphics.Bitmap>(12*1024*1024){
  }
  }
  }
- if(image!=null)Image(image!!.asImageBitmap(),p.name,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
+ if(image!=null)Image(image!!.asImageBitmap(),if(describe)p.name else null,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
  else Column(Modifier.padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(6.dp)){
  Glyph(listOf(Symbol.Shirt,Symbol.Pants,Symbol.Dress,Symbol.Shoe,Symbol.Hanger,Symbol.Bag)[p.kind],if(large)56 else 30,palette.onSurfaceVariant)
  if(caption&&p.name.isNotBlank())Text(p.name,style=MaterialTheme.typography.bodyMedium,textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis)

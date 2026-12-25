@@ -134,7 +134,8 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  pref.edit{putBoolean("online",value);if(!value){remove("installation");remove("autoPhoto")}}
  if(!value)weather=null
  }
- fun addItem(){sheet="add"}
+ var requestedKind by rememberSaveable{mutableIntStateOf(-1)}
+ fun addItem(){requestedKind=-1;sheet="add"}
  fun planEditor(p:Plan){draftPlan=p;push("planEdit")}
  fun context(o:Int,c:Int){occasion=o;code=c}
  fun showContext(){sheet="context"}
@@ -147,7 +148,9 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  val session=rememberLookSession()
  val looks=rank(items,rules,logs,session.valid(items,rules))
  val studio=remember(items,rules,logs,looks,session.selection,session.pins,session.onePiece){
- looks?.let{Studio(items,rules,logs,it,session.selection,session.valid(items,rules),session.onePiece)}
+ // Keep a valid displayed selection mounted while a new ranking is computed.
+ if(looks==null && (session.selection.isEmpty() || session.selection.any{id->items.none{it.id==id && rules.allows(it)}})) null
+ else Studio(items,rules,logs,looks.orEmpty(),session.selection,session.valid(items,rules),session.onePiece)
  }
  val look=studio?.look
  Scaffold(containerColor=palette.background,snackbarHost={SnackbarHost(snackbar)},bottomBar={
@@ -164,7 +167,7 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  if(busy)LinearProgressIndicator(Modifier.fillMaxWidth())
  NavHost(nav,"0",enterTransition={fadeIn(tween(180)) + slideInVertically(tween(180)){it/40}},exitTransition={fadeOut(tween(150))}){
  composable("0"){
- Today(vm,items,logs,plans,rules,session,studio,city,current,now,::showCity,::showContext,::addItem,::push,::toast){go(1)}
+ Today(vm,items,logs,plans,rules,session,studio,city,current,now,::showCity,::showContext,{requestedKind=it;sheet="add"},::push,::toast){go(1)}
  }
  composable("1"){Column(Modifier.fillMaxSize()){Wardrobe(items,logs,rules,::addItem,::push)}}
  composable("2"){ShopEntry(items,::addItem){push("editor/shop/"+it)}}
@@ -176,9 +179,9 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  val id=entry.arguments?.getString("id")
  val old=items.find{it.id==id}
  if(old!=null || id=="new" || id=="shop")
- Column(Modifier.fillMaxSize()){Editor(a,vm,old,id=="shop",entry.arguments?.getString("source").orEmpty(),items,rules,::backToRoot){
+ Column(Modifier.fillMaxSize()){Editor(a,vm,old,id=="shop",entry.arguments?.getString("source").orEmpty(),items,rules,if(id=="new")requestedKind else -1,::backToRoot){
  toast(saved)
- if(old!=null)backToRoot() else go(1) }
+ if(old!=null || id=="new"&&requestedKind>=0)backToRoot() else go(1) }
  }
  }
  composable("swap"){

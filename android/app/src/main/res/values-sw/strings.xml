@@ -186,4 +186,5 @@
     <string name="studioPosition">%1$d kati ya %2$d</string>
     <string name="studioApply">Tumia seti hii</string>
     <string name="studioAdd">Ongeza vazi la juu|Ongeza vazi la chini|Ongeza vazi kamili|Ongeza viatu</string>
+    <string name="studioPreview">Kabla ya kununua · Nguo zako zinazolingana</string>
 </resources>

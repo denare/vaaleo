@@ -185,7 +185,7 @@ import java.time.temporal.ChronoUnit
  var invalid by rememberSaveable{mutableStateOf(false)}
  val owner=LocalContext.current
  val locale=LocalStrings.current.resources.configuration.locales[0]
- val activity=android.view.ContextThemeWrapper(owner,if(palette.background==darkInk)android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert).apply{applyOverrideConfiguration(android.content.res.Configuration().apply{setLocale(locale)})}
+ val activity=android.view.ContextThemeWrapper(owner,if(palette.background.luminance()<.5f)android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert).apply{applyOverrideConfiguration(android.content.res.Configuration().apply{setLocale(locale)})}
     fun pickDate(initial: LocalDate, result: (LocalDate) -> Unit) {
         android.app
             .DatePickerDialog(

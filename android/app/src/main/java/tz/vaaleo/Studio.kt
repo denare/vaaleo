@@ -8,8 +8,13 @@ internal class Studio(
     val groups = items.filter { it.id.isNotBlank() && rules.allows(it) }
         .groupBy { it.kind }.mapValues { (_, pieces) -> pieces.sortedBy { it.id } }
     private val chosen = (pins + selection).mapNotNull { id -> items.find { it.id == id && rules.allows(it) } }
-    val single = chosen.firstOrNull { it.kind <= 2 }?.let { it.kind == 2 }
-        ?: mode ?: ranked.firstOrNull()?.pieces?.any { it.kind == 2 } ?: (2 in groups)
+    private val preferred = chosen.firstOrNull { it.kind <= 2 }?.let { it.kind == 2 } ?: mode
+    val single = when {
+        chosen.any { it.kind <= 2 && it.id in pins } -> chosen.any { it.kind == 2 }
+        2 !in groups -> false
+        0 !in groups || 1 !in groups -> if (chosen.size < selection.size || (0 !in groups && 1 !in groups)) true else preferred ?: true
+        else -> preferred ?: ranked.firstOrNull()?.pieces?.any { it.kind == 2 } ?: false
+    }
     val canSwitch = if (single) 0 in groups || 1 in groups else 2 in groups
     private fun slots(one: Boolean) = (if (one) listOf(2) else listOf(0, 1)) +
         (if (rules.indoorsBarefoot) emptyList() else listOf(3)) +
@@ -40,7 +45,23 @@ internal class Studio(
     fun another(): List<String>? {
         val options = ranked.filter { matches(it, single) }
         if (options.isEmpty()) return null
-        val next = options[(options.indexOfFirst { it.ids == ids } + 1) % options.size]
-        return next.ids.takeUnless { it == ids }
+        val baseIds = pieces.filter { it.kind < 4 }.map { it.id }
+        val current = options.indexOfFirst { look -> look.pieces.filter { it.kind < 4 }.map { it.id } == baseIds }
+        val base = options[(current + 1) % options.size].pieces.filter { it.kind < 4 }
+        val finishing = pieces.filter { it.kind >= 4 }.map { extra ->
+            if (extra.id in pins) extra else {
+                val group = groups.getValue(extra.kind)
+                group[(group.indexOf(extra) + 1) % group.size]
+            }
+        }
+        val next = base + finishing
+        return Engine.suggest(next, rules, logs, next.map { it.id }.toSet())
+            .singleOrNull()?.ids?.takeUnless { it == ids }
     }
+}
+
+/** Pin the proposed replacement for scoring so optional pieces are included as well. */
+internal fun replacement(look: Look, piece: Piece, rules: ContextRules, logs: List<Record>): Look? {
+    val parts = look.pieces.map { if (it.kind == piece.kind) piece else it }
+    return Engine.suggest(parts, rules, logs, parts.map { it.id }.toSet()).singleOrNull()
 }

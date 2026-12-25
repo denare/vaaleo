@@ -97,7 +97,7 @@ fun rank(
  restore={list->LookSession().apply{pins=(list[0] as List<*>).filterIsInstance<String>();selection=(list[1] as List<*>).filterIsInstance<String>();picked=list[2] as String;onePiece=(list[3] as String).toBooleanStrictOrNull()}}
 )){LookSession()}
 
-@Composable internal fun Today(vm:Model,items:List<Piece>,logs:List<Record>,plans:List<Plan>,rules:ContextRules,session:LookSession,studio:Studio?,city:String,weather:Weather?,now:Long,chooseCity:()->Unit,context:()->Unit,addItem:()->Unit,push:(String)->Unit,notify:(Int, (()->Unit)?)->Unit,closet:()->Unit){
+@Composable internal fun Today(vm:Model,items:List<Piece>,logs:List<Record>,plans:List<Plan>,rules:ContextRules,session:LookSession,studio:Studio?,city:String,weather:Weather?,now:Long,chooseCity:()->Unit,context:()->Unit,addItem:(Int)->Unit,push:(String)->Unit,notify:(Int, (()->Unit)?)->Unit,closet:()->Unit){
  val look=studio?.look
  val time=Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
  var panel by rememberSaveable{mutableStateOf("")}
@@ -133,11 +133,11 @@ fun rank(
  when{
  items.isEmpty()->{
  ClosetArt(Modifier.padding(horizontal=16.dp,vertical=12.dp))
- Title(s(starter),true);Hint(s(intro));Action(s(add),true,Symbol.Plus,click=addItem)
+ Title(s(starter),true);Hint(s(intro));Action(s(add),true,Symbol.Plus){addItem(-1)}
  }
  studio==null->LinearProgressIndicator(Modifier.fillMaxWidth())
  else->{
- OutfitStudio(studio,session,addItem,{session.picked=it.id;session.selection=studio.ids;push("swap")},{notify(studioLocked,null)})
+ OutfitStudio(studio,session,addItem,{if(look==null)push("detail/"+it.id) else {session.picked=it.id;session.selection=studio.ids;push("swap")}},{notify(studioLocked,null)})
  if(look==null){
  Hint(s(studioEmpty))
  if(valid.isNotEmpty())Action(s(clearLocks)){session.reset()}
@@ -170,7 +170,7 @@ fun rank(
   Hint(explanation.uncertain.take(2).joinToString(" · "))
  }
  when(panel){
- "options"->Sheet(s(extras),dismiss){
+ "options"->Sheet(s(outfit),dismiss){
  SettingsRow(s(replace),icon=Symbol.Shirt){dismiss();session.picked=look.ids.first();session.selection=look.ids;push("swap")}
  val extras=items.filter{it.kind>=4 && rules.allows(it)}
  if(extras.isNotEmpty())SettingsRow(s(optionalPieces),icon=Symbol.Plus){panel="extras"}
@@ -179,10 +179,11 @@ fun rank(
  }
  "extras"->Sheet(s(optionalPieces),dismiss){
  items.filter{it.kind>=4&&rules.allows(it)}.forEach{extra->
- SettingsRow(extra.name,selected=extra.id in valid,arrow=if(extra.id in valid)Symbol.Tick else null){
+ SettingsRow(extra.name,selected=extra.id in look.ids,arrow=if(extra.id in look.ids)Symbol.Tick else null){
  val same=items.filter{it.kind==extra.kind}.map{it.id}.toSet()
- session.pins=(valid-same+extra.id).toList()
- session.selection=(look.ids-same+extra.id).sortedBy{id->items.first{it.id==id}.kind}
+ val remove=extra.id in look.ids
+ session.pins=if(remove)(valid-same).toList() else (valid-same+extra.id).toList()
+ session.selection=(if(remove)look.ids-same else look.ids-same+extra.id).sortedBy{id->items.first{it.id==id}.kind}
  dismiss()
  }
  }
@@ -201,9 +202,7 @@ fun rank(
 @Composable fun ColumnScope.Swap(session:LookSession,look:Look?,items:List<Piece>,rules:ContextRules,logs:List<Record>,backAction:()->Unit){
  Header(s(replace),backAction)
  val p=look?.pieces?.find{it.id==session.picked}?:return
- val fixed=(look.ids-p.id).toSet()
- val options=rank(items,rules,logs,fixed)?:return
- val alternatives=options.mapNotNull{candidate->candidate.pieces.find{it.kind==p.kind&&it.id!=p.id}}.distinctBy{it.id}
+ val alternatives=items.filter{it.kind==p.kind && it.id!=p.id && rules.allows(it)}
  val pinned=p.id in session.pins
  var chosen by rememberSaveable(p.id){mutableStateOf("")}
  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -223,7 +222,7 @@ fun rank(
  LazyVerticalGrid(GridCells.Fixed(2),Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)){
  items(alternatives,key={it.id}){piece->GarmentTile(piece,piece.id==chosen){chosen=piece.id}}
  }
- val selected=options.firstOrNull{chosen in it.ids}
+ val selected=alternatives.find{it.id==chosen}?.let{replacement(look,it,rules,logs)}
  Action(s(useItem),true,enabled=selected!=null){selected?.let{session.selection=it.ids;backAction()}}
  }
  }
@@ -246,6 +245,12 @@ fun rank(
             else -> -1
         }
 
+// Save only stable IDs and proposed context, never the wardrobe or image data.
+private data class Preview(
+ val ids:List<String>,val occasion:Int?,val dress:Int?,val anchor:String?,
+ val shopping:Boolean,val apply:Boolean
+):java.io.Serializable
+
 @Composable fun ColumnScope.Assistant(session:LookSession,look:Look?,items:List<Piece>,rules:ContextRules,logs:List<Record>,weatherSummary:String,onContext:(Int,Int)->Unit,backAction:()->Unit){
  val prefs=LocalContext.current.prefs()
  val coroutine=rememberCoroutineScope()
@@ -255,7 +260,7 @@ fun rank(
  var sent by rememberSaveable{mutableStateOf("")}
  var replyText by rememberSaveable{mutableStateOf("")}
  var matchedIds by rememberSaveable{mutableStateOf(listOf<String>())}
- var preview by remember{mutableStateOf<AssistantOutcome?>(null)}
+ var preview by rememberSaveable{mutableStateOf<Preview?>(null)}
  var pending by remember{mutableStateOf(false)}
  val prompts=words(R.string.prompts)
  val wordsForWedding=words(events)[3]
@@ -275,7 +280,8 @@ fun rank(
  AssistantEngine.execute(plan,look,items,rules,logs,session.pins.toSet(),swahili)
  }
  ensureActive()
- preview=outcome
+ preview=outcome.look?.let{Preview(it.ids,outcome.updatedOccasion,outcome.updatedDress,
+ outcome.anchorPin,!outcome.applyToToday,outcome.applyToToday && outcome.toolUsed!="explain_outfit")}
  matchedIds=outcome.matchedPieces.map{it.id}
  replyText=outcome.message
  }finally{pending=false}
@@ -294,21 +300,21 @@ fun rank(
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){found.take(3).forEach{Photo(it,Modifier.weight(1f).height(96.dp))}}
  }
  val result=preview
- val shownLook=result?.look?:look
- if(shownLook!=null){
+ val shown=result?.ids?.mapNotNull{id->items.find{it.id==id && it.status==0}}?:look?.pieces.orEmpty()
+ if(result?.shopping==true)Hint(s(studioPreview))
+ if(shown.isNotEmpty()){
  Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
- shownLook.pieces.forEach{Photo(it,Modifier.weight(1f).height(118.dp))}
+ shown.forEach{Photo(it,Modifier.weight(1f).height(118.dp))}
  }
- if(result?.look!=null && result.applyToToday && result.toolUsed!="explain_outfit"){
- val target=rules.copy(occasion=result.updatedOccasion?:rules.occasion,code=result.updatedDress?:rules.code)
- val owned=items.filter{it.id in shownLook.ids}
- val valid=remember(owned,target,shownLook,session.pins){
- shownLook.ids.containsAll(session.pins) && Engine.suggest(owned,target,locked=shownLook.ids.toSet()).isNotEmpty()
+ if(result?.apply==true){
+ val target=rules.copy(occasion=result.occasion?:rules.occasion,code=result.dress?:rules.code)
+ val valid=remember(shown,target,result,session.pins){
+ result.ids.containsAll(session.pins) && Engine.suggest(shown,target,locked=result.ids.toSet()).isNotEmpty()
  }
  if(valid)Action(s(studioApply),true){
  onContext(target.occasion,target.code)
- session.pins=(session.pins+listOfNotNull(result.anchorPin?.takeIf{it in shownLook.ids})).distinct()
- session.selection=shownLook.ids
+ session.pins=(session.pins+listOfNotNull(result.anchor?.takeIf{it in result.ids})).distinct()
+ session.selection=result.ids
  backAction()
  }else Hint(s(noSwap))
  }

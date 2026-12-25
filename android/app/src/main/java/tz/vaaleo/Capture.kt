@@ -52,8 +52,8 @@ import androidx.compose.ui.semantics.*
  }
 }
 
-@Composable fun ColumnScope.Editor(a:MainActivity,vm:Model,old:Piece?,shop:Boolean,source:String,items:List<Piece>,rules:ContextRules,backAction:()->Unit,done:()->Unit){
- var p by rememberSaveable{mutableStateOf(old?:Piece())}
+@Composable fun ColumnScope.Editor(a:MainActivity,vm:Model,old:Piece?,shop:Boolean,source:String,items:List<Piece>,rules:ContextRules,requestedKind:Int,backAction:()->Unit,done:()->Unit){
+ var p by rememberSaveable{mutableStateOf(old?:Piece(kind=requestedKind.coerceAtLeast(0)))}
  var started by rememberSaveable{mutableStateOf(false)}
  var sourceOpen by rememberSaveable{mutableStateOf(false)}
  var moreOpen by rememberSaveable{mutableStateOf(false)}
@@ -92,7 +92,7 @@ import androidx.compose.ui.semantics.*
  if(p.photo==file&&pref.getBoolean("online",false)){
  if(tag.kind in 0..5){
  p=p.copy(
- kind=tag.kind,
+ kind=if(requestedKind>=0||old!=null)p.kind else tag.kind,
  name=p.name.ifBlank{tag.name},
  subcategory=p.subcategory.ifBlank{tag.subcategory},
  color=p.color.ifBlank{tag.color},

@@ -14,8 +14,11 @@ class StudioJourneyTest {
     }
 
     @Test fun independentTracksSurviveRecreationAndLogExactly() {
-        if (ui.onAllNodesWithText("English").fetchSemanticsNodes().isNotEmpty())
+        if (ui.onAllNodesWithText("English").fetchSemanticsNodes().isNotEmpty()) {
+            val first = ui.activity
             ui.onNodeWithText("English").performClick()
+            ui.waitUntil(10000) { first.isDestroyed }
+        }
         ready("Wardrobe")
         val vm = ui.runOnIdle { ViewModelProvider(ui.activity)[Model::class.java] }
         val pieces = listOf(0,1,3).flatMap { kind ->
@@ -56,6 +59,45 @@ class StudioJourneyTest {
             ui.waitUntil(10000) { vm.history.value.any { it.worn && it.ids.split(",").toSet()==expected.values.toSet() } }
         } finally {
             runBlocking { pieces.forEach { vm.dao.remove(it) } }
+        }
+    }
+
+    @Test fun missingShoesPrefillAndExplicitKanzuMode() {
+        if (ui.onAllNodesWithText("English").fetchSemanticsNodes().isNotEmpty()) {
+            val first = ui.activity
+            ui.onNodeWithText("English").performClick()
+            ui.waitUntil(10000) { first.isDestroyed }
+        }
+        ready("Wardrobe")
+        val vm = ui.runOnIdle { ViewModelProvider(ui.activity)[Model::class.java] }
+        val pieces = listOf(Piece("v2-shirt","Oxford"),Piece("v2-jeans","Denim",1))
+        val robe = Piece("v2-robe","Kanzu",2)
+        try {
+            runBlocking { pieces.forEach { vm.dao.save(it) } }
+            ready("Add shoes")
+            ui.onNodeWithText("Wear this").assertDoesNotExist()
+            ui.onNodeWithText("Add shoes").performClick()
+            ready("Add without photo")
+            ui.onNodeWithText("Add without photo").performClick()
+            ready("Save clothing")
+            ready("Shoes")
+            ui.onAllNodes(hasSetTextAction())[0].performTextReplacement("Studio sandals")
+            ui.onNodeWithText("Save clothing").performClick()
+            ready("Wear this")
+            ready("Studio sandals")
+            runBlocking { vm.dao.save(robe) }
+            ready("One-piece")
+            ui.onNode(hasText("One-piece") and hasClickAction()).performClick()
+            ready("Kanzu")
+            ready("Studio sandals")
+            ui.onNodeWithText("Oxford").assertDoesNotExist()
+            ui.onNodeWithText("Top + bottom").performClick()
+            ready("Oxford")
+            ready("Denim")
+        } finally {
+            runBlocking {
+                (pieces+robe+vm.items.value.filter { it.name=="Studio sandals" }).forEach { vm.dao.remove(it) }
+            }
         }
     }
 }

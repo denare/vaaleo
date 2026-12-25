@@ -267,6 +267,8 @@ class JourneyTest {
             icon("Send")
             ready("Try this combination.")
             ready("Boots")
+            compose.activityRule.scenario.recreate()
+            ready("Boots")
             press("Apply outfit")
             ready("Wear this")
             ready("Boots")

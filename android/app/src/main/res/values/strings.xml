@@ -186,4 +186,5 @@
     <string name="studioPosition">%1$d of %2$d</string>
     <string name="studioApply">Apply outfit</string>
     <string name="studioAdd">Add top|Add bottom|Add one-piece|Add shoes</string>
+    <string name="studioPreview">Shopping preview · Matching items you own</string>
 </resources>

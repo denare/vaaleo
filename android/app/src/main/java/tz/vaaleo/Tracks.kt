@@ -19,11 +19,11 @@ import kotlin.math.abs
 import tz.vaaleo.R.string.*
 
 @Composable
-internal fun OutfitStudio(studio: Studio, session: LookSession, add: () -> Unit,
+internal fun OutfitStudio(studio: Studio, session: LookSession, add: (Int) -> Unit,
                           edit: (Piece) -> Unit, blocked: () -> Unit) {
     val labels = words(kinds)
     val height = with(LocalDensity.current) {
-        ((LocalWindowInfo.current.containerSize.height.toDp() - if (studio.canSwitch) 448.dp else 398.dp) / studio.tracks.size)
+        ((LocalWindowInfo.current.containerSize.height.toDp() - if (studio.canSwitch) 492.dp else 438.dp) / studio.tracks.size)
             .coerceIn(126.dp, 216.dp) * fontScale.coerceAtLeast(1f)
     }
     Column(Modifier.clip(RoundedCornerShape(22.dp)).background(palette.surfaceVariant)) {
@@ -32,7 +32,7 @@ internal fun OutfitStudio(studio: Studio, session: LookSession, add: () -> Unit,
             val p = studio.pieces.find { it.kind == kind }
             if (p == null) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 88.dp), contentAlignment = Alignment.Center) {
-                    Action(words(studioAdd)[kind], icon = Symbol.Plus, click = add)
+                    Action(words(studioAdd)[kind], icon = Symbol.Plus, click = { add(kind) })
                 }
             } else key(kind) {
                 val locked = p.id in studio.pins
@@ -41,7 +41,7 @@ internal fun OutfitStudio(studio: Studio, session: LookSession, add: () -> Unit,
                     {
                         session.selection = studio.ids
                         session.pins = if (locked) session.pins - p.id else session.pins + p.id
-                    }, { if (studio.look != null) edit(p) })
+                    }, { edit(p) })
             }
         }
     }
@@ -52,7 +52,11 @@ internal fun OutfitStudio(studio: Studio, session: LookSession, add: () -> Unit,
                 session.onePiece = !studio.single
                 session.selection = next
             }
-        }) { Text(if (studio.single) s(studioMode) else labels[2]) }
+        }) {
+            Glyph(if (studio.single) Symbol.Shirt else Symbol.Dress, 20)
+            Spacer(Modifier.width(6.dp))
+            Text(if (studio.single) s(studioMode) else labels[2])
+        }
     }
 }
 
@@ -75,14 +79,22 @@ private fun Track(label: String, choices: List<Piece>, piece: Piece, height: Dp,
         LaunchedEffect(pager, index) {
             if (!movable) return@LaunchedEffect
             if (pager.settledPage % count != index) pager.scrollToPage(count * 500 + index)
-            snapshotFlow { pager.settledPage }.drop(1).collect { commit(choices[it % count]) }
+            val start = pager.settledPage
+            snapshotFlow { pager.settledPage }.drop(1).collect { page ->
+                // A full-width drag can span two narrow pages and wrap to the same garment.
+                val target = start + (page - start).coerceIn(-1, 1)
+                if (page != target) pager.scrollToPage(target)
+                commit(choices[target % count])
+            }
         }
         fun step(delta: Int): Boolean {
             scope.launch { pager.animateScrollToPage(pager.currentPage + delta, animationSpec = tween(205)) }
             return true
         }
         BoxWithConstraints(Modifier.fillMaxWidth().height(height).testTag("track-${piece.kind}")) {
-            val gutter = maxWidth * .29f
+            val gutter = maxWidth * .235f
+            val margin = maxWidth * .05f
+            val raised = LocalDensity.current.fontScale > 1.15f || maxWidth < 320.dp
             HorizontalPager(pager, Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = gutter),
                 userScrollEnabled = movable, key = { if (movable) "${it/count}:${choices[it%count].id}" else piece.id }
             ) { page ->
@@ -95,14 +107,14 @@ private fun Track(label: String, choices: List<Piece>, piece: Piece, height: Dp,
                         CustomAccessibilityAction(previous) { step(-1) },
                         CustomAccessibilityAction(next) { step(1) })
                 } else Modifier.clearAndSetSemantics {}
-                Photo(item, Modifier.fillMaxSize().padding(vertical = 12.dp).then(semantics).graphicsLayer {
+                Photo(item, Modifier.fillMaxSize().padding(start = margin, end = margin, top = if (raised) 48.dp else 12.dp, bottom = 12.dp).then(semantics).graphicsLayer {
                     val distance = abs(pager.currentPage - page + pager.currentPageOffsetFraction).coerceAtMost(1f)
                     scaleX = 1f - distance * .08f
                     scaleY = scaleX
                     alpha = 1f - distance * .48f
-                })
+                }, describe = false)
             }
-            Text(label, Modifier.padding(start = 12.dp, top = 8.dp).background(palette.surfaceVariant, corner)
+            Text(label, Modifier.widthIn(max = maxWidth - 50.dp).padding(start = 12.dp, top = 8.dp).background(palette.surfaceVariant, corner)
                 .padding(2.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = bold)
             FilledTonalIconToggleButton(locked, { toggle() }, Modifier.align(Alignment.TopEnd).size(48.dp),
                 colors = IconButtonDefaults.filledTonalIconToggleButtonColors(containerColor = palette.surface,
@@ -112,10 +124,10 @@ private fun Track(label: String, choices: List<Piece>, piece: Piece, height: Dp,
                     label = s(if (locked) unlock else pin) + " · " + label)
             }
             if (movable) {
-                Row(Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = gutter - 48.dp),
+                Row(Modifier.fillMaxWidth().align(Alignment.Center).padding(horizontal = (gutter - 30.dp).coerceAtLeast(0.dp)),
                     horizontalArrangement = Arrangement.SpaceBetween) {
-                    IconTap(Symbol.Previous, previous) { step(-1) }
-                    IconTap(Symbol.Next, next) { step(1) }
+                    Arrow(Symbol.Previous, previous) { step(-1) }
+                    Arrow(Symbol.Next, next) { step(1) }
                 }
                 Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -128,5 +140,12 @@ private fun Track(label: String, choices: List<Piece>, piece: Piece, height: Dp,
                 }
             }
         }
+    }
+}
+
+@Composable private fun Arrow(icon: Symbol, label: String, click: () -> Unit) {
+    IconButton(click, Modifier.size(48.dp)) {
+        Box(Modifier.size(34.dp).background(palette.surface, CircleShape),
+            contentAlignment = Alignment.Center) { Glyph(icon, 19, label = label) }
     }
 }

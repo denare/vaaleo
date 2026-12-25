@@ -53,4 +53,23 @@ class StudioTest {
         assertEquals(ids,result.look!!.ids)
         assertEquals(Engine.suggest(items,ContextRules(),locked=ids.toSet()).single(),result.look)
     }
+
+    @Test fun unavailableBodyFallsBackAndOptionalTracksStayPresent() {
+        val robe = Piece("k","Kanzu",2)
+        val selected = listOf("k","e")
+        val restored = Studio(closet,ContextRules(),emptyList(),Engine.suggest(closet,ContextRules()),selected,emptySet(),true)
+        assertFalse(restored.single)
+        assertNotNull(restored.look)
+        val one = deck(closet.filter{it.kind!=1}+robe,listOf("a","c","e"))
+        assertEquals(listOf("k","e"),one.ids)
+        val coat = Piece("l","Coat",4)
+        val jacket = Piece("j","Jacket",4)
+        val items = closet + coat + jacket
+        val present = deck(items,listOf("b","d","e","l"))
+        assertTrue("j" in present.another()!!)
+        assertEquals(listOf("b","d","e","j"),replacement(present.look!!,jacket,ContextRules(),emptyList())!!.ids)
+        val response = AssistantEngine.execute(RemoteAssistantPlan(tool="replace_garment",kind=4),
+            present.look,items,ContextRules(),emptyList(),emptySet(),false)
+        assertEquals(listOf("b","d","e","j"),response.look!!.ids)
+    }
 }
