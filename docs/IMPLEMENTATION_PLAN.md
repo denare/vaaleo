@@ -18,3 +18,10 @@ The Android app is authoritative for garments, context, history, shopping and pl
 - [ ] Complete human native-speaker review of Kiswahili/English copy and regional Tanzanian clothing tag accuracy.
 - [ ] Validate approved private HTTPS staging host, billing controls, realistic NAT traffic, abuse protections, privacy and incident response. Verify CI and Trivy scan on an authorized host.
 - [ ] Owner sign-off on brand, privacy, release signing, store declarations and consenting pilot. No live recruitment, publication or deployment.
+
+## Design V2 · local Android scope
+
+- [x] Independent body tracks, photo peeks, pinning, accessible navigation, explicit mode switch, missing-slot entry and exact Engine validation.
+- [x] Wardrobe photo tiles, editor preview, shopping combinations, explicit Ask previews, grouped Me and shared dock.
+- [x] English/Kiswahili parity, dark theme, device visual review and isolated debug package.
+- [ ] Complete manual spoken TalkBack, keyboard-only, reduced motion, 320dp at large text and Android 10 hardware checks before wider distribution.

@@ -59,3 +59,15 @@ The initial review used the working tree based on `0aaed64` on `main`. Use the i
 ## Repeat verification
 
 Use the README commands on a clean test emulator. Run `(cd backend && ./mvnw -B -o clean verify)` and `(cd android && ./gradlew --offline assembleDebug testDebugUnitTest lintDebug bundleRelease)`, plus `python3 qa/verify.py` and `python3 qa/check_secrets.py`. On a disposable emulator, run `JourneyTest` (7 tests) and verify offline mode, weather (if local gateway enabled), calendar import (debug only), and full data reset.
+
+## Design V2 · 25 December 2026
+
+Gemini 4 Neon independently reviewed local commit `93dee21` against `3bf85a7` read-only. The implementation owner ran builds and device tests. Disposition in `e714d17` follows.
+
+- P1, Studio and Today. A stale body mode survived loss of the Kanzu. Prefer eligible body tracks after removal, preserve valid pins and allow explicit incomplete modes. Keep the selected deck mounted while ranks refresh on pin/history changes. Revalidate selected IDs before rendering.
+- P1, Studio, Swap and AssistantEngine. Engine only includes requested optional pieces. Explicitly score replacement layers, cycle unlocked extras on shuffle and support removal through outfit options.
+- P1/P2, Assistant. Label shopping results, show only owned matches, localize the placeholder and keep proposed IDs and context through activity recreation. Apply requires current ownership and Engine validation.
+- P2, Tracks. Route partial taps to details, suppress duplicate image descriptions, reserve space for large labels, clamp narrow padding and use contrasting arrows.
+- P3, Profile. Select date/time dialog theme from canvas luminance after the palette change.
+
+Owner self-review also found a full drag could traverse both choices, and that the lower action was partially clipped on Pixel 7. Clamp the settled step and reserve more space for controls. See RELEASE_EVIDENCE.md for checks and remaining manual gates. Independent retest of fixes is pending.
