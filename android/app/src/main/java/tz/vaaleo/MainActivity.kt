@@ -135,7 +135,8 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  val tabs=words(destinations)
  fun push(path:String){nav.navigate(path){launchSingleTop=true}}
  fun go(i:Int){
- nav.navigate("$i"){popUpTo("0"){saveState=route in listOf("0","1","2","3")};launchSingleTop=true;restoreState=true}
+ // Today is already on the stack. Restoring it can reopen the tab just popped.
+ nav.navigate("$i"){popUpTo("0"){saveState=route in listOf("0","1","2","3")};launchSingleTop=true;restoreState=i!=0}
  }
  fun backToRoot(){nav.popBackStack()}
  fun lang(value:String){pref.edit{putString("lang",value)};a.recreate()}

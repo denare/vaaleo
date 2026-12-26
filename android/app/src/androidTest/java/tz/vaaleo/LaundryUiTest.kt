@@ -16,6 +16,26 @@ class LaundryUiTest {
         ui.onNode(matcher).performClick()
     }
 
+    @Test fun firstManualAdditionCanReturnToToday() {
+        if (ui.onAllNodesWithText("English").fetchSemanticsNodes().isNotEmpty()) tap("English")
+        ui.waitUntil(10000) { ui.onAllNodesWithText("Wardrobe").fetchSemanticsNodes().isNotEmpty() }
+        val vm = ui.runOnIdle { ViewModelProvider(ui.activity)[Model::class.java] }
+        try {
+            tap("Add clothing")
+            tap("Add without photo")
+            ui.waitUntil(10000) { ui.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+            ui.onAllNodes(hasSetTextAction())[0].performTextReplacement("First shirt")
+            ui.onNodeWithText("Save clothing")
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            ui.waitUntil(10000) { ui.onAllNodesWithText("My wardrobe").fetchSemanticsNodes().isNotEmpty() }
+            tap("Today")
+            ui.waitUntil(10000) { ui.onAllNodesWithText("Add shoes").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("First shirt").assertExists()
+        } finally {
+            runBlocking { vm.items.value.filter { it.name=="First shirt" }.forEach { vm.dao.remove(it) } }
+        }
+    }
+
     @Test fun wearRecreateReturnBatchToToday() {
         if (ui.onAllNodesWithText("English").fetchSemanticsNodes().isNotEmpty()) tap("English")
         ui.waitUntil(10000) { ui.onAllNodesWithText("Wardrobe").fetchSemanticsNodes().isNotEmpty() }
