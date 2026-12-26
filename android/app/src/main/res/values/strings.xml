@@ -82,7 +82,7 @@
     <string name="notesLabel">Notes</string>
     <string name="packing">Pack these items</string>
     <string name="invalidDate">Use a future date and up to 14 days.</string>
-    <string name="privacy">Private on this device. No analytics. Export includes personal wardrobe and event details without photos. Keep the file safe. Deletion cannot remove external copies.</string>
+    <string name="privacy">Laundry and wear history stay on this device unless you export them. Optional installation statistics exclude your wardrobe. Exports include wardrobe and event details without photos. Keep the file safe. Deletion cannot remove external copies.</string>
     <string name="exportLabel">Export private data</string>
     <string name="resetLabel">Delete all local data</string>
     <string name="remind">Morning reminder</string>
@@ -201,7 +201,7 @@
     <string name="washConfirm">Are these clothes clean, dry and ready to wear? (%1$d)</string>
     <string name="washLimit">Wears before washing</string>
     <string name="washDefault">Use category setting</string>
-    <string name="washStats">Worn %1$d times · %2$d since last wash</string>
+    <string name="washStats">Total wears: %1$d · Since last wash: %2$d</string>
     <string name="wornOn">Last worn</string>
     <string name="washedOn">Last washed</string>
     <string name="unarchive">Return to wardrobe</string>

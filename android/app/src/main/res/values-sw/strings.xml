@@ -82,7 +82,7 @@
     <string name="notesLabel">Maelezo</string>
     <string name="packing">Pakia mavazi haya</string>
     <string name="invalidDate">Chagua tarehe ijayo na hadi siku 14.</string>
-    <string name="privacy">Taarifa hubaki hapa. Hatufuatilii matumizi. Faili lina taarifa za nguo na matukio bila picha. Litunze salama. Nakala za nje hazitafutwa.</string>
+    <string name="privacy">Historia ya kuvaa na kufua hubaki kwenye simu isipokuwa ukiihamisha. Takwimu za hiari hazihusishi nguo zako. Faili lina taarifa za nguo na matukio bila picha. Litunze salama. Nakala za nje hazitafutwa.</string>
     <string name="exportLabel">Hifadhi nakala ya taarifa</string>
     <string name="resetLabel">Futa taarifa zote humu</string>
     <string name="remind">Kikumbusho cha asubuhi</string>
@@ -201,7 +201,7 @@
     <string name="washConfirm">Nguo hizi ni safi, zimekauka na ziko tayari kuvaliwa? (%1$d)</string>
     <string name="washLimit">Idadi ya kuvaa kabla ya kufua</string>
     <string name="washDefault">Tumia idadi ya aina hii</string>
-    <string name="washStats">Umevaa mara %1$d · Mara %2$d tangu kufua</string>
+    <string name="washStats">Umevaa mara %1$d kwa jumla · Mara %2$d tangu kufua</string>
     <string name="wornOn">Ulivaa mwisho</string>
     <string name="washedOn">Ulifua mwisho</string>
     <string name="unarchive">Rudisha kabatini</string>
