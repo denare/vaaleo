@@ -89,7 +89,7 @@ object AssistantEngine {
             val excluded =
                 items
                     .filter { p ->
-                        p.status == 0 &&
+                        p.ready() &&
                             ((kind in 0..5 && p.kind == kind) ||
                                 (color.isNotEmpty() && p.color.lowercase().contains(color)))
                     }
@@ -106,7 +106,7 @@ object AssistantEngine {
         if (Regex("wear with|match with|pair with|vaa na|keep .* find|baki na", RegexOption.IGNORE_CASE).containsMatchIn(q)) {
             val anchor =
                 items.firstOrNull { p ->
-                    p.status == 0 &&
+                    p.ready() &&
                         (p.name.isNotBlank() && lower.contains(p.name.lowercase()) ||
                             (kind in 0..5 && p.kind == kind && (color.isEmpty() || p.color.lowercase().contains(color))))
                 }
@@ -153,7 +153,7 @@ object AssistantEngine {
         pins: Set<String>,
         swahili: Boolean,
     ): AssistantOutcome {
-        val byId = items.filter { it.status == 0 }.associateBy { it.id }
+        val byId = items.filter { it.ready() }.associateBy { it.id }
         val safeAnchor = plan.anchorId.takeIf { it in byId }
         val safeExcludes = plan.excludeIds.filter { it in byId }.toMutableSet()
         if (plan.excludeColor.isNotBlank()) {
@@ -164,7 +164,7 @@ object AssistantEngine {
         return when (plan.tool) {
             "replace_garment" -> {
                 val target = currentLook?.pieces?.find { it.kind == plan.kind && it.id !in pins }
-                if (currentLook == null || target == null) {
+                if (currentLook == null || target == null || currentLook.pieces.any { byId[it.id] != it }) {
                     AssistantOutcome(
                         "replace_garment",
                         if (swahili) "Hakuna mbadala unaofaa kwa chaguo hili." else "No suitable swap is available for that item.",
@@ -215,7 +215,7 @@ object AssistantEngine {
             }
 
             "explain_outfit" -> {
-                if (currentLook == null) {
+                if (currentLook == null || currentLook.pieces.any { byId[it.id] != it }) {
                     AssistantOutcome(
                         "explain_outfit",
                         if (swahili) "Ongeza nguo kwanza ili kupata maelezo." else "Add clothes first to explain an outfit.",

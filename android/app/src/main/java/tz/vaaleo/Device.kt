@@ -14,15 +14,21 @@ import kotlinx.coroutines.flow.*
 class Model(app: Application) : AndroidViewModel(app) {
     val db =
         Room.databaseBuilder(app, Store::class.java, "closet")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
     val dao = db.closet()
+    val settings = MutableStateFlow(app.prefs().laundry())
+    fun configure(value: LaundrySettings) {
+        settings.value = value
+        getApplication<Application>().configureWash(value)
+    }
     val items = dao.pieces().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val plans = dao.plans().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val history = dao.records().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val signals = dao.signals().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
+        if (settings.value.days.isNotEmpty()) app.scheduleWash(recover = true)
         val cutoff = System.currentTimeMillis() - 86_400_000
         viewModelScope.launch(Dispatchers.IO) {
             val used = dao.pieces().first().map { it.photo }.toSet()
@@ -42,6 +48,13 @@ class Model(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 block()
+                val app = getApplication<Application>()
+                if (settings.value.days.isNotEmpty()) {
+                    val message = app.localized().washMessage(dao.pieces().first(), dao.records().first(), settings.value)
+                    if (message != app.prefs().getString("washSummary", "")) {
+                        app.getSystemService(NotificationManager::class.java).cancel(42)
+                    }
+                }
             } catch (e: Exception) {
                 error.value = true
             } finally {

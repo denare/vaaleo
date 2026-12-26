@@ -190,7 +190,7 @@ class JourneyTest {
         } finally {
             raw.close()
         }
-        val migrated = Room.databaseBuilder(ctx, Store::class.java, dbName).addMigrations(MIGRATION_1_2).build()
+        val migrated = Room.databaseBuilder(ctx, Store::class.java, dbName).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
         try {
             val dao = migrated.closet()
             val pieces = dao.pieces().first()

@@ -71,3 +71,7 @@ Gemini 4 Neon independently reviewed local commit `93dee21` against `3bf85a7` re
 - P3, Profile. Select date/time dialog theme from canvas luminance after the palette change.
 
 Owner self-review also found a full drag could traverse both choices, and that the lower action was partially clipped on Pixel 7. Clamp the settled step and reserve more space for controls. See RELEASE_EVIDENCE.md for checks and remaining manual gates. Independent retest of fixes is pending.
+
+## Smart Laundry · 2026-12-26
+
+Independent Codex static review of feature/smart-laundry over eab0a47. Implementation owner handled builds and device tests. Addressed below-limit items in confirmed wash loads, inexact alarm replacement, context filters hiding laundry, selectable tile semantics, stale assistant and Studio candidates, editing over a newer wear, undo after saturated preference scores and earlier history removal, low-supply warnings before a pile forms, unconfirmed counts and weekday overflow. See LaundryTest, LaundryRoomTest and LaundryUiTest. The Pixel regression also caught unlock feedback replacing the Wear this undo action. Kept undo visible and released threshold-crossing pins on confirmation. Self-reviewed fixes and reran affected checks. No independent runtime attestation.

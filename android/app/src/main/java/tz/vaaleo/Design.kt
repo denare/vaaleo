@@ -181,13 +181,13 @@ internal object Photos: LruCache<String,android.graphics.Bitmap>(12*1024*1024){
  }
 }
 @Composable fun GarmentTile(p:Piece,selected:Boolean=false,click:()->Unit){
- Column(Modifier.clip(corner).clickable(role=Role.Button,onClick=click),verticalArrangement=Arrangement.spacedBy(6.dp)){
+ Column(Modifier.clip(corner).semantics{this.selected=selected}.clickable(role=Role.Button,onClick=click),verticalArrangement=Arrangement.spacedBy(6.dp)){
  Box{
  Photo(p,Modifier.fillMaxWidth().aspectRatio(1f).then(if(selected)Modifier.border(2.dp,palette.primary,corner)else Modifier),caption=false)
  if(selected)Box(Modifier.align(Alignment.TopEnd).padding(8.dp).background(palette.primary,CircleShape).padding(4.dp)){Glyph(Symbol.Tick,18,palette.onPrimary)}
  }
  Text(p.name,Modifier.padding(horizontal=2.dp),style=MaterialTheme.typography.titleMedium,maxLines=2,overflow=TextOverflow.Ellipsis)
- if(p.status!=0)Hint(words(states)[p.status])
+ if(!p.initial && p.status!=0)Hint(words(states)[p.status])
  }
 }
 @Composable fun OutfitComposition(look:Look,pins:Set<String> = emptySet(),tap:((Piece)->Unit)?=null){

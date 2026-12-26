@@ -135,7 +135,7 @@ suspend fun forecast(city: String): Weather {
         .also { require(it.fresh() && it.temp in -30.0..60.0) }
 }
 
-private val exportKeys = setOf("lang", "city", "budget", "favorite", "covered", "dark", "hour", "online", "autoPhoto", "analytics")
+private val exportKeys = setOf("lang", "city", "budget", "favorite", "covered", "dark", "hour", "online", "autoPhoto", "analytics", "washDays", "washMinute", "low", "pile") + categoryLimits.indices.map { "limit$it" }
 
 internal fun android.content.SharedPreferences.exportSettings() = all.filterKeys { it in exportKeys }
 
@@ -297,7 +297,6 @@ suspend fun recognizeGarment(
 suspend fun askAssistantRemote(
     message: String,
     language: String,
-    items: List<Piece>,
     occasion: Int,
     weatherSummary: String,
     prefs: android.content.SharedPreferences,
@@ -305,17 +304,6 @@ suspend fun askAssistantRemote(
     require(message.isNotBlank())
     val (token, installation) = acquireToken(prefs)
     val wardrobe = JSONArray()
-    items.filter { it.status == 0 }.take(80).forEach { p ->
-        wardrobe.put(
-            JSONObject()
-                .put("id", p.id)
-                .put("name", p.name)
-                .put("kind", p.kind)
-                .put("color", p.color)
-                .put("dress", p.dress)
-                .put("warmth", p.warmth)
-        )
-    }
     val payload =
         JSONObject()
             .put("message", message)

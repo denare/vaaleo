@@ -71,6 +71,7 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  val nav=rememberNavController()
  val route=nav.currentBackStackEntryAsState().value?.destination?.route?:"0"
  val items by vm.items.collectAsStateWithLifecycle()
+ val washing by vm.settings.collectAsStateWithLifecycle()
  val plans by vm.plans.collectAsStateWithLifecycle()
  val logs by vm.history.collectAsStateWithLifecycle()
  val signals by vm.signals.collectAsStateWithLifecycle()
@@ -93,6 +94,7 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  val strings=LocalStrings.current
  fun toast(label:Int,undoAction:(()->Unit)?=null){
  coroutine.launch{
+ if(label==unlocked && snackbar.currentSnackbarData?.visuals?.actionLabel!=null)return@launch
  snackbar.currentSnackbarData?.dismiss()
  val result=snackbar.showSnackbar(strings.getString(label),if(undoAction==null)null else strings.getString(undo),duration=SnackbarDuration.Short)
  if(result==SnackbarResult.ActionPerformed)undoAction?.invoke()
@@ -161,6 +163,7 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  sheet=if(value.isNotBlank()&&!online&&BuildConfig.API.isNotEmpty())"allow" else ""
  }
  val session=rememberLookSession()
+ LaunchedEffect(Unit){if(a.intent.action=="tz.vaaleo.WASH"){a.intent.action=null;go(1)}}
  val looks=rank(items,rules,logs,session.valid(items,rules))
  val studio=remember(items,rules,logs,looks,session.selection,session.pins,session.onePiece){
  // Keep a valid displayed selection mounted while a new ranking is computed.
@@ -184,7 +187,7 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  composable("0"){
  Today(vm,items,logs,plans,rules,session,studio,city,current,now,::showCity,::showContext,{requestedKind=it;sheet="add"},::push,::toast){go(1)}
  }
- composable("1"){Column(Modifier.fillMaxSize()){Wardrobe(items,logs,rules,::addItem,::push)}}
+ composable("1"){Column(Modifier.fillMaxSize()){Wardrobe(items,logs,rules,::addItem,::push,vm,washing,freshWeather){toast(washUpdated)}}}
  composable("2"){ShopEntry(items,::addItem){push("editor/shop/"+it)}}
  composable("3"){Me(tabs[3],::push){sheet=it}}
  composable("detail/{id}"){entry->
@@ -206,6 +209,7 @@ private val androidxTextCenter=androidx.compose.ui.text.style.TextAlign.Center
  composable("insights"){
  Page{
  Header(s(insights),::backToRoot)
+ WashSummary(items,logs,washing)
  Choices(event,events,occasion){occasion=it}
  Choices(formality,levels,code){code=it}
  Gaps(items,rules)

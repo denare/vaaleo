@@ -38,7 +38,7 @@ data class ContextRules(
                 .getOrElse(occasion) { "casual" }
 
     fun allows(p: Piece) =
-        p.status == 0 &&
+        p.ready() &&
             (code == 0 || p.dress == code) &&
             (!covered || p.kind >= 3 || p.coverage == 2)
 }
@@ -193,7 +193,7 @@ object Engine {
     }
 
     fun similar(a: Piece, b: Piece) =
-        b.status == 0 &&
+        b.ready() &&
             a.kind == b.kind &&
             a.color.isNotBlank() &&
             a.color.trim().equals(b.color.trim(), true) &&

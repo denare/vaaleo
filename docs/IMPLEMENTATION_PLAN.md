@@ -25,3 +25,11 @@ The Android app is authoritative for garments, context, history, shopping and pl
 - [x] Wardrobe photo tiles, editor preview, shopping combinations, explicit Ask previews, grouped Me and shared dock.
 - [x] English/Kiswahili parity, dark theme, device visual review and isolated debug package.
 - [ ] Complete manual spoken TalkBack, keyboard-only, reduced motion, 320dp at large text and Android 10 hardware checks before wider distribution.
+
+## Smart Laundry · 2026-12-26
+
+- [x] Two-state lifecycle, conservative Room upgrade, thresholds, daily wear and undo.
+- [x] Local availability across wardrobe, Today tracks, locks, Ask and Shop Check.
+- [x] Batch controls, history, bilingual settings, local estimates and fresh forecast guidance.
+- [ ] GitHub integration and distribution await explicit authorization. Current delivery is local only.
+- 2027 roadmap deferred by owner: virtual try-on, advanced color analysis, shopping integrations and weekly outfit planning.
