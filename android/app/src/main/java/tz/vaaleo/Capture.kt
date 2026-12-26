@@ -167,7 +167,7 @@ import androidx.compose.ui.semantics.*
  saving=true
  vm.write{
  try{
- vm.dao.save(p.copy(name=p.name.trim(),color=p.color.trim(),updated=System.currentTimeMillis()))
+ vm.dao.edit(p.copy(name=p.name.trim(),color=p.color.trim(),updated=System.currentTimeMillis()),old!=null)
  if(old!=null&&old.photo!=p.photo&&old.photo.isNotEmpty()){Photos.forget(old.photo);a.photo(old.photo).delete()}
  done()
  }finally{saving=false}
@@ -207,7 +207,7 @@ import androidx.compose.ui.semantics.*
  Field(materialLabel,p.material){p=p.copy(material=it)}
  Field(styleLabel,p.style){p=p.copy(style=it)}
  Field(cost,p.price){p=p.copy(price=it.filter(Char::isDigit).take(12))}
- if(!shop)Choices(availability,states,p.status){p=p.copy(status=it)}
+ if(!shop && old==null)Choices(availability,states,p.status){p=p.copy(status=it)}
  if(p.photo.isNotEmpty()&&tagging==null){
  if(online)Action(s(sendPhoto)){recognize()}
  Action(s(noPhoto)){launch("manual")}

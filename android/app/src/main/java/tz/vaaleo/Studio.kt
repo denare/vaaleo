@@ -3,8 +3,10 @@ package tz.vaaleo
 /** The editor can hold incomplete outfits. Only Engine-verified complete looks can be worn. */
 internal class Studio(
     items: List<Piece>, private val rules: ContextRules, private val logs: List<Record>,
-    val ranked: List<Look>, selection: List<String>, val pins: Set<String>, mode: Boolean?
+    ranked: List<Look>, selection: List<String>, val pins: Set<String>, mode: Boolean?
 ) {
+    private val current = items.associateBy { it.id }
+    val ranked = ranked.filter { look -> look.pieces.all { current[it.id] == it && rules.allows(it) } }
     val groups = items.filter { it.id.isNotBlank() && rules.allows(it) }
         .groupBy { it.kind }.mapValues { (_, pieces) -> pieces.sortedBy { it.id } }
     private val chosen = (pins + selection).mapNotNull { id -> items.find { it.id == id && rules.allows(it) } }
@@ -13,7 +15,7 @@ internal class Studio(
         chosen.any { it.kind <= 2 && it.id in pins } -> chosen.any { it.kind == 2 }
         2 !in groups -> false
         0 !in groups || 1 !in groups -> if (chosen.size < selection.size || (0 !in groups && 1 !in groups)) true else preferred ?: true
-        else -> preferred ?: ranked.firstOrNull()?.pieces?.any { it.kind == 2 } ?: false
+        else -> preferred ?: this.ranked.firstOrNull()?.pieces?.any { it.kind == 2 } ?: false
     }
     val canSwitch = if (single) 0 in groups || 1 in groups else 2 in groups
     private fun slots(one: Boolean) = (if (one) listOf(2) else listOf(0, 1)) +

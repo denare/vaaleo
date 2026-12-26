@@ -140,7 +140,7 @@ fun rank(
  else->{
  OutfitStudio(studio,session,addItem,{if(look==null)push("detail/"+it.id) else {session.picked=it.id;session.selection=studio.ids;push("swap")}},{notify(studioLocked,null)})
  if(look==null){
- Hint(s(studioEmpty))
+ Hint(s(if(items.any{!it.ready()}) laundryEmpty else studioEmpty))
  if(valid.isNotEmpty())Action(s(clearLocks)){session.reset()}
  Action(s(wardrobe),click=closet)
  }else{
@@ -150,9 +150,10 @@ fun rank(
  val ids=look.ids.sorted().joinToString(",")
  fun record(isWear:Boolean){
  val r=Record(if(isWear)day+ids else uuid(),ids,day,isWear,if(isWear)"" else reason,rules.occasion.toString())
- vm.write{vm.dao.log(r);reason=""
+ vm.write{vm.dao.log(r,vm.settings.value.limits);reason=""
+ if(isWear)session.pins=session.pins.filter{id->look.pieces.any{it.id==id && it.sinceWash+1<it.limit(vm.settings.value.limits)}}
  session.selection=if(isWear)look.ids else emptyList()
- notify(if(isWear)worn else passed){vm.write{vm.dao.remove(r)}}
+ notify(if(isWear)worn else passed){vm.write{vm.dao.remove(r,vm.settings.value.limits)}}
  }
  }
  Column{
@@ -277,11 +278,11 @@ private data class Preview(
  try{
  val useCloud=BuildConfig.API.isNotEmpty()&&prefs.getBoolean("online",false)
  val remote=if(useCloud){
- runCatching{askAssistantRemote(sent,if(swahili)"sw" else "en",items,rules.occasion,weatherSummary,prefs)}.getOrNull()
+ runCatching{askAssistantRemote(sent,if(swahili)"sw" else "en",rules.occasion,weatherSummary,prefs)}.getOrNull()
  }else null
  ensureActive()
  offlineFallback=useCloud && remote==null
- val plan=if(remote!=null&&remote.tool!="none")remote else AssistantEngine.detectLocalPlan(sent,items)
+ val plan=if(remote!=null&&remote.tool!="none")remote else AssistantEngine.detectLocalPlan(sent,items.filter{it.ready()})
  val outcome=withContext(Dispatchers.Default){
  AssistantEngine.execute(plan,look,items,rules,logs,session.pins.toSet(),swahili)
  }
@@ -307,11 +308,11 @@ private data class Preview(
  }
  else if(sent.isNotBlank())Action(s(retry)){sendQuery(sent)}
  if(matchedIds.isNotEmpty()){
- val found=items.filter{it.id in matchedIds}
+ val found=items.filter{it.id in matchedIds && it.ready()}
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){found.take(3).forEach{Photo(it,Modifier.weight(1f).height(96.dp))}}
  }
  val result=preview
- val shown=result?.ids?.mapNotNull{id->items.find{it.id==id && it.status==0}}?:look?.pieces.orEmpty()
+ val shown=result?.ids?.mapNotNull{id->items.find{it.id==id && it.ready()}}?:look?.pieces.orEmpty()
  if(result?.shopping==true)Hint(s(studioPreview))
  if(shown.isNotEmpty()){
  Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){

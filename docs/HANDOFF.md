@@ -1,23 +1,10 @@
 # VaaLeo handoff
 
-## 2026-12-26 · Zero-Cost Cloudflare Serverless Deployment & Online Beta (`v0.1.0-beta.3`)
+## 2026-12-26 · Smart Laundry · local beta 4
 
-- **Branch**: `feat/cloudflare-gateway-beta3` (branched from `origin/main` at `5139ff4`), integrated via PR into `main` on `denare/vaaleo` (Private).
-- **Live Cloudflare Workers Gateway**:
-  - URL: `https://vaaleo-gateway.vaaleo-cloudflare-gateway.workers.dev`
-  - Worker Version ID: `1ef5fefb-bf28-45a4-9df9-bc2817cdb822`
-  - Plan / Cost: Cloudflare Workers Free plan + SQLite-backed Durable Object (`GatewayState`) + Open-Meteo non-commercial API + Gemini API Free Tier (`gemini-3.5-flash-lite`) = **$0/month**.
-  - Secrets: `GEMINI_API_KEY` and `ADMIN_ANALYTICS_SECRET` stored exclusively in Cloudflare Worker Secrets (local owner backup of `ADMIN_ANALYTICS_SECRET` at `~/.local/share/vaaleo-beta/admin-analytics-secret`, `chmod 600`, outside Git).
-- **Completed scope**:
-  - Implemented TypeScript Cloudflare Workers gateway (`cloudflare-gateway/`) with SQLite-backed Durable Object `GatewayState` for persistent installation identities, single-use 90s Bearer tokens with replay protection, CGNAT-safe IP & per-installation/global quotas, 1-hour weather caching (24 built-in Tanzanian cities + Open-Meteo TZ geocoding), and optional privacy-preserving installation analytics (`POST /analytics/ping`, `DELETE /analytics/me`, private `GET /admin/analytics` & `GET /admin/dashboard`).
-  - Enforced Gemini Free Tier privacy boundary (`AI_DATA_TIER=free`): `/tag` and `/assistant` return `503` without calling Gemini so personal photos and private wardrobe records stay strictly on-device; sanitized non-PII `/intent` uses `gemini-3.5-flash-lite`.
-  - Preserved the Java Spring Boot `4.0.11` gateway (`backend/`) untouched (`21/21` tests + `qa/gateway_smoke.py` passing).
-  - Updated Android app (`0.1.0-beta.3`, `versionCode 4`): added optional opt-in installation analytics toggle & deletion control in `Me → Privacy and data`, paired EN/SW strings (`189` pairs), Open-Meteo CC BY 4.0 attribution, and `OnlinePrivacyTest` unit tests.
-  - Added Cloudflare Workers typecheck & Vitest suite to `.github/workflows/checks.yml`.
-  - Built, signed (`CN=VaaLeo Internal Beta`), and verified `vaaleo-0.1.0-beta.3-online.apk` (`SHA-256: 40dce5e4d14c88ed7b92ecd752e88d4852c126b590b83a098fe7d18d86753aa5`), upgraded physical Pixel 7 (`27141FDH2003RS`) in place from `v0.1.0-beta.2` → `v0.1.0-beta.3` with data preserved and 0 crashes.
-  - Updated `docs/API_CONTRACT.md`, `docs/DEPLOYMENT_GUIDE.md`, `docs/PRIVACY_COMPLIANCE.md`, `docs/RELEASE_EVIDENCE.md`, and `qa/cloudflare_smoke.py`.
-- **Verification**: Cloudflare `10/10` + `0` npm audit vulnerabilities + live HTTPS smoke test (all checks passed); Java backend `21/21` + loopback smoke passed; Android JVM `37/37`, lint `0 errors`, `qa/verify.py` (`189` paired strings), `qa/check_secrets.py` (`0` hits), Pixel 7 in-place upgrade passed. See [docs/RELEASE_EVIDENCE.md](RELEASE_EVIDENCE.md).
-- **Remaining manual / owner checks**:
-  1. Unlock Pixel 7 and do a quick interactive tap-through on `v0.1.0-beta.3` (toggle Smart helpers in `Me → Privacy and data`, fetch live Dar es Salaam/Dodoma weather on `Today`, verify airplane-mode offline fallback, and optionally toggle anonymous installation stats).
-  2. Complete Google Play upload signing (`tz.vaaleo` production AAB) and PDPA/Play legal review before any public Play Store launch.
-  3. Only if cloud photo tagging (`/tag`) or cloud assistant (`/assistant`) is desired later: link a billed Google Cloud project to Gemini (Paid Tier) and set `AI_DATA_TIER = "paid"` in `cloudflare-gateway/wrangler.toml`.
+- Branch feature/smart-laundry from fetched origin/main eab0a47. Implementation f7d5f33, bilingual copy f469919 and Today navigation 43cd08e. Final evidence commit follows these revisions. No intended uncommitted changes. Prior Beta 3 handoff remains in Git at eab0a47.
+- Owner narrowed laundry to Clean and Needs washing. See ADR for migration, threshold, scheduling and local-only decisions. Changes are in android/app (Room schema 3, Closet, Laundry, WashReminder, Design V2 screens, Engine/Studio/Ask, privacy and resources, manifest/build, JVM and device tests), docs/ADR.md, IMPLEMENTATION_PLAN.md, REVIEW_HANDOFF.md and RELEASE_EVIDENCE.md. No Cloudflare or backend changes.
+- Local signed upgrade and instructions in ~/Downloads/VaaLeo-Beta-4. Package tz.vaaleo.studio v0.1.0-beta.4 (5), unchanged signer. Do not uninstall a tester build. To reproduce, see exact Gradle, signing and local checks in RELEASE_EVIDENCE.md. Use -PlaundryQA for connected checks to isolate data from the signed app. Never use -PstudioQA on the signed Pixel installation.
+- Reproduce the main flow on synthetic data by adding a one-piece and shoes, wearing once on Today, reviewing Needs washing in Wardrobe, then confirming the dry garment with Mark clean. Choose reminders under Laundry. Existing users review previously available items once. Daily keys prevent duplicate logs for the same outfit. Undo is also available in History.
+- 41 JVM, 20 Pixel 7 instrumented, 21 Java and 10 Cloudflare tests passed. Lint 0 errors, 3 warnings. Local credential scan and cached Trivy checks passed. See RELEASE_EVIDENCE.md for command outcomes, remaining checks and physical installation details.
+- No remote changes. GitHub exposed denare/vaaleo as public and owner requested local-only delivery. Keep Beta 3 downloadable. Future integration must use this branch, subject to separate visibility and publication authorization. No Play distribution. Calendar remains disabled.

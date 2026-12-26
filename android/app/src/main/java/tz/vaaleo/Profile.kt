@@ -93,7 +93,7 @@ import java.time.temporal.ChronoUnit
             if (uri != null)
                 vm.write {
                     withContext(Dispatchers.IO) {
-                        val data = org.json.JSONObject().put("version", 2)
+                        val data = org.json.JSONObject().put("version", 3)
                         for ((table, name) in
                             listOf(
                                 "Piece" to "wardrobe",
@@ -147,7 +147,7 @@ import java.time.temporal.ChronoUnit
  Text(formattedTime(record.date),style=MaterialTheme.typography.titleMedium)
  Hint(if(record.worn)words(events).getOrNull(record.context.toIntOrNull()?:0).orEmpty()else s(passed))
  }
- TextButton({vm.write{vm.dao.remove(record)}}){Text(s(undo))}
+ TextButton({vm.write{vm.dao.remove(record,vm.settings.value.limits)}}){Text(s(undo))}
  }
  Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){pieces.forEach{Photo(it,Modifier.weight(1f).height(104.dp))}}
  Text(pieces.joinToString(" · "){it.name})
